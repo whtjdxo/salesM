@@ -45,7 +45,7 @@
 
         callAjax('/common/totalCodelist', "code_grp_cd=('LOAN_STATUS')", fn_loan_status_setting);
         function fn_loan_status_setting(data) {
-          codeSetting('LOAN_STATUS', data.data, '#sch_loan_status', '진행상태', '01', '');
+          codeSetting('LOAN_STATUS', data.data, '#sch_loan_status', '진행상태', '', '');
           codeSetting('LOAN_STATUS', data.data, '#loan_status', '1', '', '');
         } 
         callAjax('/common/getCreditCorpList', "", fn_credit_list_setting);
@@ -1430,7 +1430,7 @@
                     <div class="col-sm-7">
                       <div class="input-group input-group-sm mb-1">
                         <div class="form-check form-check-inline">
-                          <input class="form-check-input" type="checkbox" id="sch_all" name="sch_all" value="Y" />
+                          <input class="form-check-input" type="checkbox" id="sch_all" name="sch_all" value="Y" checked />
                           <label class="form-check-label" for="sch_all">완납</label>
                         </div> 
                         <div class="form-check form-check-inline">
