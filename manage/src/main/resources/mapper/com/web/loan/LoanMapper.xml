@@ -48,31 +48,37 @@
                 , IFNULL(LM.TOT_LOAN_AMT, 0)        AS tot_loan_amt
                 , IFNULL(LM.RECV_AMT, 0)        	AS recv_amt
                 , IFNULL(LM.REMAIN_AMT, 0)        	AS remain_amt
+                , IFNULL(LM.BIZ_REMAIN_AMT, 0)      AS biz_remain_amt
+                , IFNULL(LM.SPOT_REMAIN_AMT, 0)     AS spot_remain_amt
+                , IFNULL(LM.ETC_REMAIN_AMT, 0)      AS etc_remain_amt
                 , TC.SVC_STAT                       as svc_stat
                 , GET_CODE_NM('SVC_STAT', TC.SVC_STAT)		AS svc_stat_nm
                 , TC.REMIT_STAT                     as remit_stat
                 , GET_CODE_NM('REMIT_STAT', TC.REMIT_STAT)	AS remit_stat_nm
         FROM 	TB_CHAIN TC 
                 LEFT OUTER JOIN (
-                    SELECT	M.CHAIN_NO 
+                    SELECT  M.CHAIN_NO 
                             , MIN(M.CONT_DT)      AS MIN_CONT_DT
-                            , MAX(M.CONT_DT)      AS MAX_CONT_DT		
-                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L01001' THEN M.PRINC_AMT ELSE NULL END), 0) 	AS BIZ_LOAN_AMT
-                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L02001' THEN M.PRINC_AMT ELSE NULL END), 0) 	AS SPOT_LOAN_AMT
-                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE IN('L01001', 'L02001') THEN NULL ELSE M.PRINC_AMT END), 0) 	AS ETC_LOAN_AMT
-                            , IFNULL(SUM(M.PRINC_AMT), 0)													    AS TOT_LOAN_AMT				
-                            , IFNULL(SUM(SC.RECV_AMT), 0)														AS RECV_AMT
-                            , IFNULL(SUM(SC.REMAIN_AMT), 0)														AS REMAIN_AMT
-                    FROM 	TB_LOAN_MST M
-                    		LEFT OUTER JOIN (
-                    			SELECT	LOAN_NO
-										, SUM(RECV_PRINC_AMT)  	    AS RECV_AMT 
-										, SUM(REMAIN_PRINC_AMT)  	AS REMAIN_AMT
-								  FROM 	TB_LOAN_REPAY_SCHEDULE 
-                                 WHERE  USE_YN = 'Y'
-								 GROUP	BY LOAN_NO  
-                    		) SC ON SC.LOAN_NO = M.LOAN_NO                    
-                    WHERE 	M.USE_YN = 'Y'                             
+                            , MAX(M.CONT_DT)      AS MAX_CONT_DT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L01001' THEN M.PRINC_AMT ELSE NULL END), 0)   AS BIZ_LOAN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L02001' THEN M.PRINC_AMT ELSE NULL END), 0)   AS SPOT_LOAN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE IN('L01001', 'L02001') THEN NULL ELSE M.PRINC_AMT END), 0)       AS ETC_LOAN_AMT
+                            , IFNULL(SUM(M.PRINC_AMT), 0)                                                                       AS TOT_LOAN_AMT
+                            , IFNULL(SUM(SC.RECV_AMT), 0)                                                                       AS RECV_AMT
+                            , IFNULL(SUM(SC.REMAIN_AMT), 0)                                                                     AS REMAIN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L01001' THEN SC.REMAIN_AMT ELSE NULL END), 0)                 AS BIZ_REMAIN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L02001' THEN SC.REMAIN_AMT ELSE NULL END), 0)                 AS SPOT_REMAIN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE IN('L01001', 'L02001') THEN NULL ELSE SC.REMAIN_AMT END), 0)     AS ETC_REMAIN_AMT
+                    FROM    TB_LOAN_MST M
+                            LEFT OUTER JOIN (
+                                    SELECT  LOAN_NO
+                                            , SUM(RECV_PRINC_AMT)       AS RECV_AMT 
+                                            , SUM(REMAIN_PRINC_AMT)     AS REMAIN_AMT
+                                    FROM  TB_LOAN_REPAY_SCHEDULE 
+                                    WHERE  USE_YN = 'Y'
+                                    GROUP  BY LOAN_NO  
+                            ) SC ON SC.LOAN_NO = M.LOAN_NO                    
+                    WHERE       M.USE_YN = 'Y'                             
                     <if test='sch_all == null'>
                         AND	M.LOAN_STATUS  =   '01'
                     </if>  
@@ -130,27 +136,33 @@
                 , IFNULL(SUM(LM.TOT_LOAN_AMT), 0)       AS tot_loan_amt
                 , IFNULL(SUM(LM.RECV_AMT), 0)           AS recv_amt
                 , IFNULL(SUM(LM.REMAIN_AMT), 0)         AS remain_amt
+                , IFNULL(SUM(LM.BIZ_REMAIN_AMT), 0)     AS biz_remain_amt
+                , IFNULL(SUM(LM.SPOT_REMAIN_AMT), 0)    AS spot_remain_amt
+                , IFNULL(SUM(LM.ETC_REMAIN_AMT), 0)     AS etc_remain_amt
         FROM 	TB_CHAIN TC 
                 LEFT OUTER JOIN (
-                    SELECT	M.CHAIN_NO 
+                    SELECT  M.CHAIN_NO 
                             , MIN(M.CONT_DT)      AS MIN_CONT_DT
-                            , MAX(M.CONT_DT)      AS MAX_CONT_DT		
-                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L01001' THEN M.PRINC_AMT ELSE NULL END), 0) 	AS BIZ_LOAN_AMT
-                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L02001' THEN M.PRINC_AMT ELSE NULL END), 0) 	AS SPOT_LOAN_AMT
-                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE IN('L01001', 'L02001') THEN NULL ELSE M.PRINC_AMT END), 0) 	AS ETC_LOAN_AMT
-                            , IFNULL(SUM(M.PRINC_AMT), 0)													    AS TOT_LOAN_AMT				
-                            , IFNULL(SUM(SC.RECV_AMT), 0)														AS RECV_AMT
-                            , IFNULL(SUM(SC.REMAIN_AMT), 0)														AS REMAIN_AMT
-                    FROM 	TB_LOAN_MST M
-                    		LEFT OUTER JOIN (
-                    			SELECT	LOAN_NO
-										, SUM(RECV_PRINC_AMT)  	    AS RECV_AMT 
-										, SUM(REMAIN_PRINC_AMT)  	AS REMAIN_AMT
-								  FROM 	TB_LOAN_REPAY_SCHEDULE 
-                                 WHERE  USE_YN = 'Y' 
-								 GROUP	BY LOAN_NO  
-                    		) SC ON SC.LOAN_NO = M.LOAN_NO                    
-                    WHERE 	M.USE_YN = 'Y'                     
+                            , MAX(M.CONT_DT)      AS MAX_CONT_DT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L01001' THEN M.PRINC_AMT ELSE NULL END), 0)   AS BIZ_LOAN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L02001' THEN M.PRINC_AMT ELSE NULL END), 0)   AS SPOT_LOAN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE IN('L01001', 'L02001') THEN NULL ELSE M.PRINC_AMT END), 0)       AS ETC_LOAN_AMT
+                            , IFNULL(SUM(M.PRINC_AMT), 0)                                                                       AS TOT_LOAN_AMT
+                            , IFNULL(SUM(SC.RECV_AMT), 0)                                                                       AS RECV_AMT
+                            , IFNULL(SUM(SC.REMAIN_AMT), 0)                                                                     AS REMAIN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L01001' THEN SC.REMAIN_AMT ELSE NULL END), 0)                 AS BIZ_REMAIN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE = 'L02001' THEN SC.REMAIN_AMT ELSE NULL END), 0)                 AS SPOT_REMAIN_AMT
+                            , IFNULL(SUM(CASE WHEN M.LOAN_TYPE IN('L01001', 'L02001') THEN NULL ELSE SC.REMAIN_AMT END), 0)     AS ETC_REMAIN_AMT
+                    FROM    TB_LOAN_MST M
+                            LEFT OUTER JOIN (
+                                    SELECT  LOAN_NO
+                                            , SUM(RECV_PRINC_AMT)       AS RECV_AMT 
+                                            , SUM(REMAIN_PRINC_AMT)     AS REMAIN_AMT
+                                    FROM  TB_LOAN_REPAY_SCHEDULE 
+                                    WHERE  USE_YN = 'Y'
+                                    GROUP  BY LOAN_NO  
+                            ) SC ON SC.LOAN_NO = M.LOAN_NO                    
+                    WHERE       M.USE_YN = 'Y'                 
                     <if test='sch_all == null'>
                         AND	M.LOAN_STATUS  =   '01'
                     </if>                    

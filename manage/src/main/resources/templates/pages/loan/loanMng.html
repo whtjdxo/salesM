@@ -102,10 +102,20 @@
                 // , { data: 'biz_no' }
                 , { data: 'ceo_nm' }
                 , { data: 'tot_use_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') }
-                , { data: 'biz_loan_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') }
-                , { data: 'spot_loan_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') }
-                , { data: 'etc_loan_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') } 
-                , { data: 'remain_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') } 
+                // , { data: 'biz_loan_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') }
+                // , { data: 'spot_loan_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') }
+                // , { data: 'etc_loan_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') } 
+                , { data: 'biz_remain_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') }
+                , { data: 'spot_remain_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') }
+                , { data: 'etc_remain_amt', render: $.fn.dataTable.render.number(',', '.', 0, '') } 
+                , { data: 'remain_amt', render: function(data, type, row) {
+                  if (type === 'display') {
+                    var formatted = $.fn.dataTable.render.number(',', '.', 0, '').display(data);
+                    return '<strong>' + formatted + '</strong>';
+                  }
+                  return data;
+                  }
+                }
                 , { data: 'svc_stat_nm', render: function(data, type, row) {
                   if (type === 'display' && row.svc_stat === 'C') {
                     return '<span style="background-color: red; color: white; padding: 2px 4px; border-radius: 3px;">' + data + '</span>';
@@ -158,9 +168,9 @@
                 const renderNumber = $.fn.dataTable.render.number(',', '.', 0, '').display;
                 const colMap = {
                     2: 'tot_use_amt',
-                    3: 'biz_loan_amt',
-                    4: 'spot_loan_amt',
-                    5: 'etc_loan_amt',
+                    3: 'biz_remain_amt',
+                    4: 'spot_remain_amt',
+                    5: 'etc_remain_amt',
                     6: 'remain_amt',
                 };
                 Object.entries(colMap).forEach(([colIdx, key]) => {
@@ -1466,8 +1476,8 @@
                     <!-- <th rowspan="2" class="text-center">사업자번호</th> -->
                     <th rowspan="2" class="text-center">대표자</th>
                     <th rowspan="2" class="text-center">즉결잔고</th>
-                    <th colspan="3" class="text-center">대출</th>
-                    <th rowspan="2" class="text-center">대출잔액</th>
+                    <th colspan="3" class="text-center">대출잔액</th>
+                    <th rowspan="2" class="text-center">총대출잔액</th>
                     <th rowspan="2" class="text-center">계약</th>
                     <th rowspan="2" class="text-center">출금</th>
                   </tr>

@@ -15,4 +15,5 @@ public class ScrapBankDataVO {
 	private String remainAmt;            	
 	private String centerNm;
     private String entDttm;
+	private Long payhugTransId;
 }

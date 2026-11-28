@@ -261,6 +261,26 @@
                 )
         </insert> 
 
+        <insert id="scrapUploadPayhugBankData" parameterType="com.web.manage.api.domain.ScrapBankDataVO">
+                INSERT INTO TB_SCRAP_BANK_DATA
+                (
+                        CHAIN_NO, BANK_CD, ACCOUNT_NO, TRADE_DTTM, TRADE_GB
+                        , REMARK, OUT_AMT, IN_AMT, REMAIN_AMT, CENTER_NM
+                        , STATUS, ENT_DTTM, INSERT_GB, PAYHUG_TRANS_ID
+                )
+                SELECT
+                        #{chainNo}, #{bankCd}, #{accountNo}, #{tradeDttm}, #{tradeGb}
+                        , #{remark}, #{outAmt}, #{inAmt}, #{remainAmt}, #{centerNm}
+                        , 'S', NOW(), 'APIPH', #{payhugTransId}
+                WHERE NOT EXISTS (
+                        SELECT 1
+                          FROM TB_SCRAP_BANK_DATA
+                         WHERE CHAIN_NO = #{chainNo}
+                           AND INSERT_GB = 'APIPH'
+                           AND PAYHUG_TRANS_ID = #{payhugTransId}
+                )
+        </insert>
+
         <insert id="scrapUploadCardSalesData" parameterType="com.web.manage.api.domain.ScrapCardSalesDataVO">
                 INSERT INTO TB_SCRAP_CS_SALES_DATA
                 (
