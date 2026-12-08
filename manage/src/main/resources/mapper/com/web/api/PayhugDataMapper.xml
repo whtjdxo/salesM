@@ -6,6 +6,8 @@
              , TRIM(REPLACE(ABANK_ACCOUNT_NO, '-', '')) AS merchantId
           FROM TB_CHAIN
          WHERE ABANK_CD = 'HUG'
+           AND USE_YN = 'Y'
+           AND SVC_STAT IN ('O', 'R')
          ORDER BY CHAIN_NO
     </select>
 
