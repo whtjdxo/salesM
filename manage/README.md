@@ -56,3 +56,12 @@
 시스템 관리자는 **사용자 관리** 화면에서 다른 사용자의 2단계 인증을 초기화할 수 있습니다. 해당 사용자는 다음 로그인 때 다시 등록해야 합니다. 초기화 전에 이미 로그인한 세션은 자동 종료되지 않으므로 로그아웃하거나 세션이 만료될 때까지 유효합니다.
 
 유일한 시스템 관리자가 기기를 분실한 경우 DBA가 해당 사용자의 `TOTP_SECRET_ENC`를 `NULL`로, `TOTP_LAST_COUNTER`를 `-1`로 설정하고 `TOTP_FAILED_ATTEMPTS`, `TOTP_LOCKED_UNTIL`을 초기화해야 합니다.
+
+## 페이허그 락계좌 거래 수집
+
+1. 데이터베이스에 [`db/migration/V20261208_01__create_tb_scrap_payhug_data.sql`](db/migration/V20261208_01__create_tb_scrap_payhug_data.sql)을 적용합니다.
+2. `TB_CHAIN.ABANK_CD`가 `HUG`인 가맹점의 `ABANK_ACCOUNT_NO`에 페이허그 API의 숫자형 `merchantId`를 입력합니다.
+3. [`db/migration/V20261208_02__create_tb_sys_config.sql`](db/migration/V20261208_02__create_tb_sys_config.sql)을 각 회사 DB에 적용합니다. 스크립트는 기존 `TB_CODE` 시크릿을 `TB_SYS_CONFIG`로 복사한 뒤 기존 행을 삭제합니다. 기관코드는 서버 설정의 `payhug.api.institution-code`에 두고, 애플리케이션은 토큰 발급 시 `PAYHUG_CLIENT_SECRET` 설정을 DB에서 읽습니다. 이 값은 평문이므로 DB 접근과 백업을 보호해야 합니다.
+4. 허용 IP가 페이허그에 등록되었는지 확인한 뒤 `PAYHUG_API_ENABLED=true`로 설정합니다. 기본 API 주소는 테스트 주소이며, 배치는 KST 기준 매일 10:30과 18:30에 실행됩니다.
+
+`PAYHUG_API_FROM`과 `PAYHUG_API_TO`를 모두 설정하면 해당 기간을 조회합니다. 테스트 데이터(2026-12-01~2026-12-04)를 조회하려면 두 값을 설정하고, 일일 수집으로 전환할 때는 두 환경변수를 모두 제거합니다. 기본 조회 기간은 당일입니다. 거래 ID가 이미 저장되어 있으면 기본 키 중복으로 재삽입하지 않습니다.

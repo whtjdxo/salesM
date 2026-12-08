@@ -7,6 +7,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
@@ -21,6 +24,16 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
+import com.google.gson.Gson;
+import com.web.common.util.DateUtil;
+import com.web.manage.api.domain.PayhugMerchant;
+import com.web.manage.api.service.PayhugDepositSyncService;
+import com.web.manage.base.domain.ChainCardVO;
+import com.web.manage.base.domain.ChainCounselVO;
+import com.web.manage.base.domain.ChainFileVO;
+import com.web.manage.base.domain.ChainVO;
+import com.web.manage.base.domain.ChainVanVO;
+import com.web.manage.base.domain.LinkChainVO;
 import com.web.manage.base.service.ChainService;
 import com.web.manage.common.domain.PageingVO;
 import com.web.manage.common.domain.ReturnDataVO;
@@ -28,14 +41,6 @@ import com.web.manage.common.domain.SessionVO;
 import com.web.manage.common.service.CommonService;
 import com.web.manage.system.domain.BoardVO;
 import com.web.manage.user.domain.UserVO;
-import com.google.gson.Gson;
-import com.web.common.util.DateUtil;
-import com.web.manage.base.domain.ChainCardVO;
-import com.web.manage.base.domain.ChainCounselVO;
-import com.web.manage.base.domain.ChainFileVO;
-import com.web.manage.base.domain.ChainVO;
-import com.web.manage.base.domain.ChainVanVO;
-import com.web.manage.base.domain.LinkChainVO;
 
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -43,16 +48,83 @@ import jakarta.validation.Valid;
 @Controller
 @RequestMapping("/base/organ/chainMng")
 public class ChainController {
+    private static final Logger logger = LoggerFactory.getLogger(ChainController.class);
  
     @Autowired
     private ChainService chainService; 
     @Autowired
     private CommonService commonService;
+    @Autowired
+    private ObjectProvider<PayhugDepositSyncService> payhugDepositSyncServiceProvider;
     
 
     @RequestMapping("view")
     public String view() {
         return "pages/base/chainMng";
+    }
+
+    @RequestMapping(value = "/payhugDepositCheck", method = RequestMethod.POST)
+    public @ResponseBody ReturnDataVO payhugDepositCheck(
+            @RequestParam("chain_no") String chainNo,
+            HttpSession session) {
+        ReturnDataVO result = new ReturnDataVO();
+        SessionVO member = (SessionVO) session.getAttribute("S_USER");
+        PayhugDepositSyncService payhugDepositSyncService =
+                payhugDepositSyncServiceProvider.getIfAvailable();
+        if (payhugDepositSyncService == null) {
+            result.setResultCode("F000");
+            result.setResultMsg("페이허그 API가 비활성화되어 있습니다.");
+            return result;
+        }
+
+        try {
+            int inserted = payhugDepositSyncService.syncChain(
+                    chainNo,
+                    member.getUserCorpCd(),
+                    member.getUserCorpType());
+            result.setResultCode("S000");
+            result.setResultMsg("입금 확인 완료: 신규 " + inserted + "건 저장");
+            result.setData(inserted);
+        } catch (RuntimeException exception) {
+            logger.error("Payhug manual deposit check failed for chain {}", chainNo, exception);
+            result.setResultCode("F000");
+            result.setResultMsg(exception.getMessage() == null
+                    ? "페이허그 입금 확인에 실패했습니다."
+                    : exception.getMessage());
+        }
+        return result;
+    }
+
+    @RequestMapping(value = "/payhugMerchants", method = RequestMethod.POST)
+    public @ResponseBody ReturnDataVO payhugMerchants(
+            @RequestParam("chain_no") String chainNo,
+            HttpSession session) {
+        ReturnDataVO result = new ReturnDataVO();
+        SessionVO member = (SessionVO) session.getAttribute("S_USER");
+        PayhugDepositSyncService payhugDepositSyncService =
+                payhugDepositSyncServiceProvider.getIfAvailable();
+        if (payhugDepositSyncService == null) {
+            result.setResultCode("F000");
+            result.setResultMsg("페이허그 API가 비활성화되어 있습니다.");
+            return result;
+        }
+
+        try {
+            List<PayhugMerchant> merchants = payhugDepositSyncService.findMerchantsForChain(
+                    chainNo,
+                    member.getUserCorpCd(),
+                    member.getUserCorpType());
+            result.setResultCode("S000");
+            result.setResultMsg("가맹점 조회 완료");
+            result.setData(merchants);
+        } catch (RuntimeException exception) {
+            logger.error("Payhug merchant lookup failed for chain {}", chainNo, exception);
+            result.setResultCode("F000");
+            result.setResultMsg(exception.getMessage() == null
+                    ? "페이허그 가맹점 조회에 실패했습니다."
+                    : exception.getMessage());
+        }
+        return result;
     }
 
     @Value("${global.fileStorePath}")

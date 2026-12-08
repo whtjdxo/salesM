@@ -29,7 +29,6 @@ public interface ScrapMapper {
     boolean scrapUploadVanData(ScrapVanDataVO scrapVanDataVO);
     boolean scrapUploadDeliData(ScrapDeliDataVO    scrapDeliDataVO);
     boolean scrapUploadBankData(ScrapBankDataVO scrapBankDataVO);
-    int scrapUploadPayhugBankData(ScrapBankDataVO scrapBankDataVO);
 
     boolean scrapUploadKsolutionData(ScrapKsolutionVO scrapKsolutionVO);
 

@@ -1,61 +1,106 @@
 package com.web.manage.api.service;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.web.manage.PayhugApiProperties.Merchant;
-import com.web.manage.api.domain.ScrapBankDataVO;
+import com.web.manage.api.domain.PayhugDepositVO;
+import com.web.manage.api.domain.PayhugMerchant;
 
 class PayhugDepositSyncServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
-    void mapsDepositIntoBankData() throws Exception {
-        Merchant merchant = merchant();
-        JsonNode transaction = objectMapper.readTree(
-                "{\"id\":1048213,\"tranDate\":\"2026-11-25\",\"tranTime\":\"091244\","
-                + "\"direction\":\"DEPOSIT\",\"inAmount\":352400,\"outAmount\":0,"
-                + "\"remainAmount\":1204500,\"desc1\":\"Card\",\"desc2\":\"Transfer\","
-                + "\"platformName\":\"Card Platform\",\"platformCode\":\"HANA_CARD\","
-                + "\"method1\":\"Hana Bank\"}");
+    void defaultsUnsetDateRangeToToday() {
+        LocalDate today = LocalDate.of(2026, 12, 8);
 
-        ScrapBankDataVO result = PayhugDepositSyncService.toScrapBankData(merchant, transaction);
-
-        assertEquals(1048213L, result.getPayhugTransId());
-        assertEquals("CHAIN01", result.getChainNo());
-        assertEquals("2026-11-25 09:12:44", result.getTradeDttm());
-        assertEquals("입금", result.getTradeGb());
-        assertEquals("352400", result.getInAmt());
-        assertEquals("0", result.getOutAmt());
-        assertEquals("Card Transfer Card Platform HANA_CARD", result.getRemark());
-        assertEquals("Hana Bank", result.getCenterNm());
+        assertArrayEquals(
+                new LocalDate[] {today, today},
+                PayhugDepositSyncService.resolveDateRange(null, null, today));
     }
 
     @Test
-    void mapsWithdrawalAndDefaultsMissingTimeToMidnight() throws Exception {
+    void mapsDepositResponseIntoPayhugTransaction() throws Exception {
         JsonNode transaction = objectMapper.readTree(
-                "{\"id\":12,\"tranDate\":\"2026-11-25\",\"direction\":\"WITHDRAWAL\","
-                + "\"outAmount\":300,\"remainAmount\":null}");
+                "{\"id\":8621,\"tranDate\":\"2026-12-04\",\"tranTime\":\"124446\","
+                + "\"tranAt\":\"2026-12-04T12:44:46.123\",\"direction\":\"DEPOSIT\","
+                + "\"inAmount\":439732,\"outAmount\":0,\"remainAmount\":20275974,"
+                + "\"desc1\":\"Yogiyo\",\"desc2\":null,\"method1\":null,"
+                + "\"platformCode\":\"YOGIYO\",\"platformName\":\"요기요\"}");
 
-        ScrapBankDataVO result = PayhugDepositSyncService.toScrapBankData(merchant(), transaction);
+        PayhugDepositVO result = PayhugDepositSyncService.toPayhugDeposit("CHAIN01", 109, transaction);
 
-        assertEquals("2026-11-25 00:00:00", result.getTradeDttm());
-        assertEquals("출금", result.getTradeGb());
-        assertEquals("0", result.getInAmt());
-        assertEquals("300", result.getOutAmt());
-        assertNull(result.getRemainAmt());
+        assertEquals(8621L, result.getTransactionId());
+        assertEquals("CHAIN01", result.getChainNo());
+        assertEquals(109L, result.getMerchantId());
+        assertEquals("2026-12-04", result.getTranDate().toString());
+        assertEquals("124446", result.getTranTime());
+        assertEquals("2026-12-04T12:44:46.123", result.getTranAt().toString());
+        assertEquals("DEPOSIT", result.getDirection());
+        assertEquals(439732L, result.getInAmount());
+        assertEquals(0L, result.getOutAmount());
+        assertEquals(20275974L, result.getRemainAmount());
+        assertEquals("Yogiyo", result.getDesc1());
+        assertNull(result.getDesc2());
+        assertNull(result.getMethod1());
+        assertEquals("YOGIYO", result.getPlatformCode());
+        assertEquals("요기요", result.getPlatformName());
     }
 
-    private Merchant merchant() {
-        Merchant merchant = new Merchant();
-        merchant.setId("987");
-        merchant.setChainNo("CHAIN01");
-        merchant.setBankCd("HANA");
-        merchant.setAccountNo("1234567890");
-        return merchant;
+    @Test
+    void derivesDateAndMidnightWhenOnlyTranDateIsReturned() throws Exception {
+        JsonNode transaction = objectMapper.readTree(
+                "{\"id\":8618,\"tranDate\":\"2026-12-03\",\"direction\":\"WITHDRAWAL\","
+                + "\"inAmount\":0,\"outAmount\":300,\"remainAmount\":null}");
+
+        PayhugDepositVO result = PayhugDepositSyncService.toPayhugDeposit("CHAIN02", 110, transaction);
+
+        assertEquals("2026-12-03", result.getTranDate().toString());
+        assertEquals("000000", result.getTranTime());
+        assertEquals("2026-12-03T00:00", result.getTranAt().toString());
+        assertEquals("WITHDRAWAL", result.getDirection());
+        assertEquals(0L, result.getInAmount());
+        assertEquals(300L, result.getOutAmount());
+        assertNull(result.getRemainAmount());
+    }
+
+    @Test
+    void rejectsUnknownTransactionDirection() throws Exception {
+        JsonNode transaction = objectMapper.readTree(
+                "{\"id\":1,\"direction\":\"TRANSFER\",\"inAmount\":0,\"outAmount\":0,"
+                + "\"tranDate\":\"2026-12-04\"}");
+
+        assertThrows(IllegalStateException.class,
+                () -> PayhugDepositSyncService.toPayhugDeposit("CHAIN01", 109, transaction));
+    }
+
+    @Test
+    void mapsMatchingMerchantSearchResult() throws Exception {
+        JsonNode merchantNode = objectMapper.readTree(
+                "{\"merchantId\":109,\"businessNumber\":\"999-010-0013\","
+                + "\"businessName\":\"테스트분식 1호점\",\"lockAccountLinked\":true}");
+
+        PayhugMerchant merchant = PayhugDepositSyncService.toPayhugMerchant(merchantNode, "9990100013");
+
+        assertEquals(109L, merchant.getMerchantId());
+        assertEquals("999-010-0013", merchant.getBusinessNumber());
+        assertEquals("테스트분식 1호점", merchant.getBusinessName());
+        assertEquals(Boolean.TRUE, merchant.getLockAccountLinked());
+    }
+
+    @Test
+    void ignoresMerchantResultForDifferentBusinessNumber() throws Exception {
+        JsonNode merchantNode = objectMapper.readTree(
+                "{\"merchantId\":109,\"businessNumber\":\"9990100027\","
+                + "\"businessName\":\"테스트카페 2호점\"}");
+
+        assertNull(PayhugDepositSyncService.toPayhugMerchant(merchantNode, "9990100013"));
     }
 }

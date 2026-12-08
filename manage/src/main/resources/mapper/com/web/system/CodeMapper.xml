@@ -68,6 +68,7 @@
 						WHERE 	CODE = 'CODE'
 				) GC ON GC.GRP_CD = TC.CODE_GRP_CD
 		WHERE 1 =1
+		   AND NOT (TC.CODE_GRP_CD = 'SYSTEM' AND TC.CODE = 'client-secret')
 		 <choose >
 		 	<when test="srch_clas_code != ''">
 				AND code_grp_cd = #{srch_clas_code}

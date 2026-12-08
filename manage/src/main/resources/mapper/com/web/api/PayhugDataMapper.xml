@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.web.manage.api.mapper.PayhugDataMapper">
+    <select id="getHugChains" resultType="com.web.manage.api.domain.PayhugChain">
+        SELECT CHAIN_NO AS chainNo
+             , TRIM(REPLACE(ABANK_ACCOUNT_NO, '-', '')) AS merchantId
+          FROM TB_CHAIN
+         WHERE ABANK_CD = 'HUG'
+         ORDER BY CHAIN_NO
+    </select>
+
+    <select id="getHugChainForUser" parameterType="map" resultType="com.web.manage.api.domain.PayhugChain">
+        SELECT CHAIN_NO AS chainNo
+             , TRIM(REPLACE(ABANK_ACCOUNT_NO, '-', '')) AS merchantId
+             , REPLACE(BIZ_NO, '-', '') AS businessNumber
+          FROM TB_CHAIN
+         WHERE CHAIN_NO = #{chainNo}
+           AND ABANK_CD = 'HUG'
+           AND USE_YN = 'Y'
+        <choose>
+            <when test='userCorpType == "LN"'>
+                AND CORP_CD = #{userCorpCd}
+            </when>
+            <when test='userCorpType == "OP"'>
+                AND 1 = 1
+            </when>
+            <when test='userCorpType == "AG"'>
+                AND AGENCY_CD = #{userCorpCd}
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="getPayhugClientSecret" resultType="string">
+        SELECT CONFIG_VALUE
+          FROM TB_SYS_CONFIG
+         WHERE CONFIG_KEY = 'PAYHUG_CLIENT_SECRET'
+    </select>
+
+    <insert id="insertPayhugDeposit" parameterType="com.web.manage.api.domain.PayhugDepositVO">
+        INSERT INTO TB_SCRAP_PAYHUG_DATA (
+            TRANSACTION_ID, CHAIN_NO, MERCHANT_ID, TRAN_DATE, TRAN_TIME, TRAN_AT
+            , DIRECTION, IN_AMOUNT, OUT_AMOUNT, REMAIN_AMOUNT, DESC1, DESC2
+            , METHOD1, PLATFORM_CODE, PLATFORM_NAME
+        ) VALUES (
+            #{transactionId}, #{chainNo}, #{merchantId}, #{tranDate}, #{tranTime}, #{tranAt}
+            , #{direction}, #{inAmount}, #{outAmount}, #{remainAmount}, #{desc1}, #{desc2}
+            , #{method1}, #{platformCode}, #{platformName}
+        )
+        ON DUPLICATE KEY UPDATE TRANSACTION_ID = TRANSACTION_ID
+    </insert>
+</mapper>

@@ -47,7 +47,94 @@
         callAjax('/common/totalCodelist', "code_grp_cd=('BANK_CD') AND CHK_CD1 = 'COLL'", fn_abank_setting);      
         function fn_abank_setting(data) {
           codeSetting('BANK_CD', data.data, '#abank_cd', '은행', '', ''); 
+          updateAbankLabels();
         }
+
+        function updateAbankLabels() {
+          var isHug = $('#abank_cd').val() === 'HUG';
+          $('#abank_depositor_label').text(isHug ? '가맹점명' : '예금주');
+          $('#abank_account_no_label').text(isHug ? '가맹점코드' : '계좌 번호');
+          $('#btn_abank_merchant_sync').toggle(isHug);
+          $('#abank_pwd_section').toggle(!isHug);
+          $('#abank_deposit_check_section').toggle(isHug);
+        }
+        $('#abank_cd').on('change', updateAbankLabels);
+        $('#btn_abank_merchant_sync').on('click', function () {
+          var chainNo = $('#chain_no').val();
+          if (!chainNo) {
+            swal('확인', '가맹점을 먼저 저장한 후 선택해주세요.', 'warning');
+            return;
+          }
+          callAjax(
+            '/base/organ/chainMng/payhugMerchants',
+            'chain_no=' + encodeURIComponent(chainNo),
+            function (data) {
+              var merchants = data.data || [];
+              if (merchants.length === 0) {
+                swal('조회 결과', '해당 사업자번호로 조회된 페이허그 가맹점이 없습니다.', 'info');
+                return;
+              }
+              if (merchants.length === 1) {
+                applyPayhugMerchant(merchants[0]);
+                return;
+              }
+
+              var options = {};
+              merchants.forEach(function (merchant) {
+                var linkedText = merchant.lockAccountLinked === false ? ' (락계좌 미연결)' : '';
+                options[String(merchant.merchantId)] =
+                  merchant.businessName + ' (ID: ' + merchant.merchantId + ')' + linkedText;
+              });
+              Swal.fire({
+                title: '페이허그 가맹점 선택',
+                input: 'select',
+                inputOptions: options,
+                inputPlaceholder: '가맹점을 선택하세요',
+                showCancelButton: true,
+                confirmButtonText: '선택',
+                cancelButtonText: '취소',
+              }).then(function (selection) {
+                if (!selection.isConfirmed) {
+                  return;
+                }
+                var selectedMerchant = merchants.find(function (merchant) {
+                  return String(merchant.merchantId) === String(selection.value);
+                });
+                if (selectedMerchant) {
+                  applyPayhugMerchant(selectedMerchant);
+                }
+              });
+            }
+          );
+        });
+
+        function applyPayhugMerchant(merchant) {
+          $('#abank_depositor').val(merchant.businessName);
+          $('#abank_account_no').val(String(merchant.merchantId));
+          var linkedText = merchant.lockAccountLinked === false
+            ? ' (락계좌 미연결 상태입니다.)'
+            : '';
+          swal(
+            '완료',
+            '가맹점명과 merchant ID를 입력했습니다.' + linkedText + ' 변경 저장을 눌러 반영해주세요.',
+            merchant.lockAccountLinked === false ? 'warning' : 'success'
+          );
+        }
+
+        $('#btn_abank_deposit_check').on('click', function () {
+          var chainNo = $('#chain_no').val();
+          if (!chainNo) {
+            swal('확인', '가맹점을 먼저 저장한 후 선택해주세요.', 'warning');
+            return;
+          }
+          callAjax(
+            '/base/organ/chainMng/payhugDepositCheck',
+            'chain_no=' + encodeURIComponent(chainNo),
+            function (data) {
+              swal('성공', data.resultMsg, 'success');
+            }
+          );
+        });
 
         callAjax('/common/totalCodelist', "code_grp_cd=('BANK_CD')", fn_bbank_setting);      
         function fn_bbank_setting(data) {          
@@ -305,6 +392,7 @@
             $('#day_use_rate').val(data.day_use_rate);
             
             $('#abank_cd').val(data.abank_cd);
+            updateAbankLabels();
             $('#abank_account_no').val(data.abank_account_no);
             $('#abank_depositor').val(data.abank_depositor);
             $('#remit_trans_fee').val(data.remit_trans_fee);
@@ -1942,9 +2030,12 @@
                       </div>
                       <div class="col-sm-6">
                         <div class="input-group input-group-sm mb-1">
-                          <label class="col-sm-4 col-form-label col-form-label-sm" for="abank_depositor">예금주</label>  
+                          <label class="col-sm-4 col-form-label col-form-label-sm" id="abank_depositor_label" for="abank_depositor">예금주</label>
                           <div class="col-sm-8">
-                            <input class="form-control form-control-sm" id="abank_depositor" type="text" name="abank_depositor" required maxlength="20"/>      
+                            <div class="input-group input-group-sm">
+                              <input class="form-control form-control-sm" id="abank_depositor" type="text" name="abank_depositor" required maxlength="20"/>
+                              <button type="button" class="btn btn-outline-primary" id="btn_abank_merchant_sync" style="display: none;">SYNC</button>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1952,17 +2043,25 @@
                     <div class="row mb-1">
                       <div class="col-sm-6">
                         <div class="input-group input-group-sm mb-1">
-                          <label class="col-sm-4 col-form-label col-form-label-sm" for="abank_account_no">계좌 번호</label>  
+                          <label class="col-sm-4 col-form-label col-form-label-sm" id="abank_account_no_label" for="abank_account_no">계좌 번호</label>
                           <div class="col-sm-8">
                             <input class="form-control form-control-sm" id="abank_account_no" type="text" name="abank_account_no"  istyle="number" maxlength="15" required />      
                           </div>         
                         </div>
                       </div>
-                      <div class="col-sm-6">
+                      <div class="col-sm-6" id="abank_pwd_section">
                         <div class="input-group input-group-sm mb-1">
                           <label class="col-sm-4 col-form-label col-form-label-sm" for="abank_pwd">비밀번호</label>  
                           <div class="col-sm-8">
                             <input class="form-control form-control-sm" id="abank_pwd" type="text" name="abank_pwd" maxlength="4" />      
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-sm-6" id="abank_deposit_check_section" style="display: none;">
+                        <div class="input-group input-group-sm mb-1">
+                          <label class="col-sm-4 col-form-label col-form-label-sm" for="btn_abank_deposit_check"></label>
+                          <div class="col-sm-8">
+                            <button type="button" class="btn btn-primary btn-sm" id="btn_abank_deposit_check">입금확인</button>
                           </div>
                         </div>
                       </div>

@@ -17,6 +17,7 @@
          WHERE CODE_GRP_CD IN ${code_grp_cd}
            AND USE_YN = 'Y'
            AND CODE !='CODE'
+           AND NOT (CODE_GRP_CD = 'SYSTEM' AND CODE = 'client-secret')
       ORDER BY CODE_GRP_CD, ORD_NO
 	</select>
 
