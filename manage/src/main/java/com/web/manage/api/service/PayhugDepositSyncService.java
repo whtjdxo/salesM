@@ -62,7 +62,8 @@ public class PayhugDepositSyncService {
         this.restClient = restClientBuilder.build();
     }
 
-    @Scheduled(cron = "${payhug.api.cron:0 30 10,18 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${payhug.api.cron.morning:0 30 11 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${payhug.api.cron.evening:0 40 18 * * *}", zone = "Asia/Seoul")
     public void syncDeposits() {
         validateConfiguration();
         LocalDate[] dateRange = getDateRange();
