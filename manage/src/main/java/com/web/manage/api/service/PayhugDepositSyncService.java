@@ -11,9 +11,11 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,8 +34,11 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.web.manage.PayhugApiProperties;
 import com.web.manage.api.domain.PayhugChain;
+import com.web.manage.api.domain.PayhugDepositProcessVO;
 import com.web.manage.api.domain.PayhugDepositVO;
 import com.web.manage.api.domain.PayhugMerchant;
+import com.web.manage.api.domain.PayhugRemittanceDetailVO;
+import com.web.manage.api.domain.PayhugRemittanceVO;
 import com.web.manage.api.mapper.PayhugDataMapper;
 
 @Service
@@ -72,16 +77,39 @@ public class PayhugDepositSyncService {
             long merchantId = parseMerchantId(chain);
             syncMerchant(chain.getChainNo(), merchantId, dateRange[0], dateRange[1]);
         }
+        syncRemittances(LocalDate.now(KOREA_ZONE), chains);
+        processCollectedPayhugDeposits();
     }
 
     public int syncChain(String chainNo, String userCorpCd, String userCorpType) {
         PayhugChain chain = getAuthorizedChain(chainNo, userCorpCd, userCorpType);
         LocalDate[] dateRange = getDateRange();
-        return syncMerchant(
+        int inserted = syncMerchant(
                 chain.getChainNo(),
                 parseMerchantId(chain),
                 dateRange[0],
                 dateRange[1]);
+        syncRemittances(LocalDate.now(KOREA_ZONE), payhugDataMapper.getHugChains());
+        processCollectedPayhugDeposits();
+        return inserted;
+    }
+
+    private void processCollectedPayhugDeposits() {
+        PayhugDepositProcessVO process = new PayhugDepositProcessVO();
+        process.setChainNo(null);
+        process.setUserId("SYSBATCH");
+        payhugDataMapper.callProcPayhugDeposit(process);
+
+        Integer resultCode = process.getResultCode();
+        if (resultCode == null) {
+            logger.error("PRC_SCRAP_TRANS_PAYHUG_DEPOSIT returned no O_RESULT_CODE");
+        } else if (resultCode != 0) {
+            logger.error("PRC_SCRAP_TRANS_PAYHUG_DEPOSIT failed: code={}, message={}",
+                    resultCode, process.getResultMsg());
+        } else {
+            logger.info("PRC_SCRAP_TRANS_PAYHUG_DEPOSIT completed: {}",
+                    process.getResultMsg());
+        }
     }
 
     public List<PayhugMerchant> findMerchantsForChain(
@@ -233,6 +261,134 @@ public class PayhugDepositSyncService {
                 .encode()
                 .toUri();
         return requestGet(uri);
+    }
+
+    private void syncRemittances(LocalDate date, List<PayhugChain> chains) {
+        Map<Long, String> chainByMerchantId = new HashMap<>();
+        for (PayhugChain chain : chains) {
+            long merchantId = parseMerchantId(chain);
+            String previousChainNo = chainByMerchantId.putIfAbsent(merchantId, chain.getChainNo());
+            if (previousChainNo != null && !previousChainNo.equals(chain.getChainNo())) {
+                throw new IllegalStateException(
+                        "Payhug merchantId " + merchantId + " is assigned to multiple chains");
+            }
+        }
+
+        URI uri = UriComponentsBuilder
+                .fromUriString(baseUrl())
+                .path("/api/partner/v1/remittances")
+                .queryParam("date", date)
+                .build()
+                .encode()
+                .toUri();
+        JsonNode response = requestGet(uri);
+        requireSuccessfulResponse(response, "remittance list");
+        JsonNode data = response.path("data");
+        if (!data.hasNonNull("date") || !date.equals(LocalDate.parse(data.path("date").asText()))
+                || !data.path("remittances").isArray()) {
+            throw new IllegalStateException("Payhug remittance list response has an invalid date or remittances list");
+        }
+
+        Set<String> seenRemittanceIds = new HashSet<>();
+        for (JsonNode remittanceNode : data.path("remittances")) {
+            PayhugRemittanceVO remittance = toPayhugRemittance(remittanceNode, date);
+            if (!seenRemittanceIds.add(remittance.getRemittanceId())) {
+                throw new IllegalStateException(
+                        "Payhug remittance list contains duplicate remittanceId "
+                                + remittance.getRemittanceId());
+            }
+
+            List<PayhugRemittanceDetailVO> details =
+                    loadRemittanceDetails(remittance, chainByMerchantId);
+            validateRemittanceDetails(remittance, details);
+
+            payhugDataMapper.upsertPayhugRemittance(remittance);
+            for (PayhugRemittanceDetailVO detail : details) {
+                payhugDataMapper.upsertPayhugRemittanceDetail(detail);
+            }
+            logger.info("Payhug remittance sync complete for {}: {} merchants, {} won",
+                    remittance.getRemittanceId(), details.size(), remittance.getTotalAmount());
+        }
+    }
+
+    private List<PayhugRemittanceDetailVO> loadRemittanceDetails(
+            PayhugRemittanceVO remittance, Map<Long, String> chainByMerchantId) {
+        List<PayhugRemittanceDetailVO> details = new ArrayList<>();
+        int page = 0;
+        int totalPages = -1;
+        do {
+            URI uri = UriComponentsBuilder
+                    .fromUriString(baseUrl())
+                    .path("/api/partner/v1/remittances/{remittanceId}")
+                    .queryParam("page", page)
+                    .queryParam("size", 1000)
+                    .buildAndExpand(remittance.getRemittanceId())
+                    .encode()
+                    .toUri();
+            JsonNode response = requestGet(uri);
+            requireSuccessfulResponse(response, "remittance detail " + remittance.getRemittanceId());
+            JsonNode data = response.path("data");
+            PayhugRemittanceVO pageRemittance = toPayhugRemittance(data, remittance.getRemittanceDate());
+            if (!remittance.equals(pageRemittance)) {
+                throw new IllegalStateException(
+                        "Payhug remittance detail metadata does not match "
+                                + remittance.getRemittanceId());
+            }
+
+            JsonNode merchants = data.path("merchants");
+            JsonNode pagination = data.path("pagination");
+            if (!merchants.isArray() || !pagination.hasNonNull("totalPages")) {
+                throw new IllegalStateException(
+                        "Payhug remittance detail is missing merchants or pagination.totalPages for "
+                                + remittance.getRemittanceId());
+            }
+            int responseTotalPages = pagination.path("totalPages").asInt(-1);
+            if (responseTotalPages < 1
+                    || (totalPages >= 0 && responseTotalPages != totalPages)) {
+                throw new IllegalStateException(
+                        "Payhug remittance detail returned an invalid totalPages value for "
+                                + remittance.getRemittanceId());
+            }
+            totalPages = responseTotalPages;
+            for (JsonNode merchant : merchants) {
+                details.add(toPayhugRemittanceDetail(
+                        remittance.getRemittanceId(), merchant, chainByMerchantId));
+            }
+            page++;
+        } while (page < totalPages);
+
+        return details;
+    }
+
+    private static void validateRemittanceDetails(
+            PayhugRemittanceVO remittance, List<PayhugRemittanceDetailVO> details) {
+        if (details.size() != remittance.getMerchantCount()) {
+            throw new IllegalStateException(
+                    "Payhug remittance detail count does not match " + remittance.getRemittanceId());
+        }
+        Set<String> merchantIds = new HashSet<>();
+        long totalAmount = 0;
+        for (PayhugRemittanceDetailVO detail : details) {
+            if (!merchantIds.add(detail.getMerchantId())) {
+                throw new IllegalStateException(
+                        "Payhug remittance detail contains duplicate merchantId "
+                                + detail.getMerchantId() + " for " + remittance.getRemittanceId());
+            }
+            totalAmount = Math.addExact(totalAmount, detail.getAmount());
+        }
+        if (totalAmount != remittance.getTotalAmount()) {
+            throw new IllegalStateException(
+                    "Payhug remittance detail amounts do not total " + remittance.getRemittanceId());
+        }
+    }
+
+    private static void requireSuccessfulResponse(JsonNode response, String operation) {
+        if (response == null || !response.path("success").asBoolean(false)) {
+            String detail = response == null
+                    ? "empty response"
+                    : response.path("detail").asText(response.path("title").asText("no error detail"));
+            throw new IllegalStateException("Payhug " + operation + " failed: " + detail);
+        }
     }
 
     private JsonNode requestGet(URI uri) {
@@ -423,6 +579,104 @@ public class PayhugDepositSyncService {
                 ? deposit.path("tranTime").asText()
                 : transactionAt.format(API_TIME_FORMAT));
         return result;
+    }
+
+    static PayhugRemittanceVO toPayhugRemittance(JsonNode remittance, LocalDate expectedDate) {
+        String remittanceId = requiredRemittanceText(remittance, "remittanceId");
+        if (!remittanceId.matches("\\d{8}-[12]")) {
+            throw new IllegalStateException("Payhug returned an invalid remittanceId: " + remittanceId);
+        }
+        LocalDate remittanceDate;
+        try {
+            remittanceDate = LocalDate.parse(
+                    remittanceId.substring(0, 8), DateTimeFormatter.BASIC_ISO_DATE);
+        } catch (DateTimeParseException exception) {
+            throw new IllegalStateException("Payhug returned an invalid remittanceId date", exception);
+        }
+        if (!expectedDate.equals(remittanceDate)) {
+            throw new IllegalStateException("Payhug remittanceId date does not match the requested date");
+        }
+
+        int round = requiredRemittanceInt(remittance, "round");
+        if (!remittanceId.endsWith("-" + round)) {
+            throw new IllegalStateException("Payhug remittanceId does not match its round");
+        }
+        LocalDateTime sentAt;
+        try {
+            sentAt = LocalDateTime.parse(requiredRemittanceText(remittance, "sentAt"));
+        } catch (DateTimeParseException exception) {
+            throw new IllegalStateException("Payhug returned an invalid remittance sentAt value", exception);
+        }
+        if (!remittanceDate.equals(sentAt.toLocalDate())) {
+            throw new IllegalStateException("Payhug remittance sentAt date does not match its remittanceId");
+        }
+
+        long totalAmount = requiredRemittanceLong(remittance, "totalAmount");
+        int merchantCount = requiredRemittanceInt(remittance, "merchantCount");
+        if (totalAmount < 0 || merchantCount < 1) {
+            throw new IllegalStateException("Payhug returned invalid remittance amount or merchantCount");
+        }
+        PayhugRemittanceVO result = new PayhugRemittanceVO();
+        result.setRemittanceId(remittanceId);
+        result.setRemittanceDate(remittanceDate);
+        result.setRound(round);
+        result.setSentAt(sentAt);
+        result.setTotalAmount(totalAmount);
+        result.setMerchantCount(merchantCount);
+        return result;
+    }
+
+    static PayhugRemittanceDetailVO toPayhugRemittanceDetail(
+            String remittanceId, JsonNode merchant, Map<Long, String> chainByMerchantId) {
+        long merchantId = requiredRemittanceLong(merchant, "merchantId");
+        String chainNo = chainByMerchantId.get(merchantId);
+        if (chainNo == null) {
+            logger.warn(
+                    "Payhug remittance {} contains merchantId {} without a local chain; saving with null CHAIN_NO",
+                    remittanceId, merchantId);
+        }
+        String businessNumber = requiredRemittanceText(merchant, "businessNumber");
+        if (!businessNumber.matches("\\d{10}")) {
+            throw new IllegalStateException(
+                    "Payhug remittance contains an invalid businessNumber for merchantId " + merchantId);
+        }
+
+        long amount = requiredRemittanceLong(merchant, "amount");
+        int collectionCount = requiredRemittanceInt(merchant, "collectionCount");
+        if (amount < 0 || collectionCount < 1) {
+            throw new IllegalStateException(
+                    "Payhug returned an invalid amount or collectionCount for merchantId " + merchantId);
+        }
+        PayhugRemittanceDetailVO result = new PayhugRemittanceDetailVO();
+        result.setRemittanceId(remittanceId);
+        result.setMerchantId(Long.toString(merchantId));
+        result.setChainNo(chainNo);
+        result.setBusinessNumber(businessNumber);
+        result.setBusinessName(requiredRemittanceText(merchant, "businessName"));
+        result.setAmount(amount);
+        result.setCollectionCount(collectionCount);
+        return result;
+    }
+
+    private static long requiredRemittanceLong(JsonNode node, String field) {
+        if (!node.path(field).isIntegralNumber() || !node.path(field).canConvertToLong()) {
+            throw new IllegalStateException("Payhug remittance is missing a valid " + field);
+        }
+        return node.path(field).asLong();
+    }
+
+    private static int requiredRemittanceInt(JsonNode node, String field) {
+        if (!node.path(field).isIntegralNumber() || !node.path(field).canConvertToInt()) {
+            throw new IllegalStateException("Payhug remittance is missing a valid " + field);
+        }
+        return node.path(field).asInt();
+    }
+
+    private static String requiredRemittanceText(JsonNode node, String field) {
+        if (!node.hasNonNull(field) || !StringUtils.hasText(node.path(field).asText())) {
+            throw new IllegalStateException("Payhug remittance is missing " + field);
+        }
+        return node.path(field).asText();
     }
 
     private static LocalDateTime parseTransactionAt(JsonNode deposit) {

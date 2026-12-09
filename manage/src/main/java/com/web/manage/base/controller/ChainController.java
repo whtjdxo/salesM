@@ -83,7 +83,7 @@ public class ChainController {
                     member.getUserCorpCd(),
                     member.getUserCorpType());
             result.setResultCode("S000");
-            result.setResultMsg("입금 확인 완료: 신규 " + inserted + "건 저장");
+            result.setResultMsg("입금 확인 및 송금 회차 확인 완료: 신규 입금 " + inserted + "건 저장");
             result.setData(inserted);
         } catch (RuntimeException exception) {
             logger.error("Payhug manual deposit check failed for chain {}", chainNo, exception);

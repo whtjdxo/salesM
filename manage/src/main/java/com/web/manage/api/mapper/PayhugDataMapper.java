@@ -7,6 +7,9 @@ import org.apache.ibatis.annotations.Mapper;
 
 import com.web.manage.api.domain.PayhugChain;
 import com.web.manage.api.domain.PayhugDepositVO;
+import com.web.manage.api.domain.PayhugDepositProcessVO;
+import com.web.manage.api.domain.PayhugRemittanceDetailVO;
+import com.web.manage.api.domain.PayhugRemittanceVO;
 
 @Mapper
 public interface PayhugDataMapper {
@@ -17,4 +20,10 @@ public interface PayhugDataMapper {
     String getPayhugClientSecret();
 
     int insertPayhugDeposit(PayhugDepositVO deposit);
+
+    void callProcPayhugDeposit(PayhugDepositProcessVO process);
+
+    int upsertPayhugRemittance(PayhugRemittanceVO remittance);
+
+    int upsertPayhugRemittanceDetail(PayhugRemittanceDetailVO detail);
 }

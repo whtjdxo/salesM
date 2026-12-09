@@ -53,4 +53,47 @@
         )
         ON DUPLICATE KEY UPDATE TRANSACTION_ID = TRANSACTION_ID
     </insert>
+
+    <update id="callProcPayhugDeposit"
+            parameterType="com.web.manage.api.domain.PayhugDepositProcessVO"
+            statementType="CALLABLE">
+        {
+            CALL PRC_SCRAP_TRANS_PAYHUG_DEPOSIT(
+                #{chainNo, mode=IN, jdbcType=VARCHAR}
+                , #{userId, mode=IN, jdbcType=VARCHAR}
+                , #{resultCode, mode=OUT, jdbcType=INTEGER, javaType=java.lang.Integer}
+                , #{resultMsg, mode=OUT, jdbcType=VARCHAR, javaType=java.lang.String}
+            )
+        }
+    </update>
+
+    <insert id="upsertPayhugRemittance" parameterType="com.web.manage.api.domain.PayhugRemittanceVO">
+        INSERT INTO TB_SCRAP_PAYHUG_CREDIT_MST (
+            REMITTANCE_ID, REMITTANCE_DATE, ROUND_NO, SENT_AT, TOTAL_AMOUNT, MERCHANT_COUNT
+        ) VALUES (
+            #{remittanceId}, #{remittanceDate}, #{round}, #{sentAt}, #{totalAmount}, #{merchantCount}
+        )
+        ON DUPLICATE KEY UPDATE
+            REMITTANCE_DATE = VALUES(REMITTANCE_DATE),
+            ROUND_NO = VALUES(ROUND_NO),
+            SENT_AT = VALUES(SENT_AT),
+            TOTAL_AMOUNT = VALUES(TOTAL_AMOUNT),
+            MERCHANT_COUNT = VALUES(MERCHANT_COUNT)
+    </insert>
+
+    <insert id="upsertPayhugRemittanceDetail"
+            parameterType="com.web.manage.api.domain.PayhugRemittanceDetailVO">
+        INSERT INTO TB_SCRAP_PAYHUG_CREDIT_DTL (
+            REMITTANCE_ID, MERCHANT_ID, CHAIN_NO, BUSINESS_NUMBER, BUSINESS_NAME, AMOUNT, COLLECTION_COUNT
+        ) VALUES (
+            #{remittanceId}, #{merchantId}, #{chainNo}, #{businessNumber}, #{businessName}, #{amount},
+            #{collectionCount}
+        )
+        ON DUPLICATE KEY UPDATE
+            CHAIN_NO = VALUES(CHAIN_NO),
+            BUSINESS_NUMBER = VALUES(BUSINESS_NUMBER),
+            BUSINESS_NAME = VALUES(BUSINESS_NAME),
+            AMOUNT = VALUES(AMOUNT),
+            COLLECTION_COUNT = VALUES(COLLECTION_COUNT)
+    </insert>
 </mapper>
