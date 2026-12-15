@@ -75,6 +75,7 @@ public class VanDocuService {
     }
 
     public boolean insertManualVanDocu(VanDocuVO vanDocuVO) {
+        normalizeManualVanDocuAmounts(vanDocuVO);
         return vanDocuMapper.insertManualVanDocu(vanDocuVO);
     }
 
@@ -83,7 +84,17 @@ public class VanDocuService {
     }
 
     public boolean updateManualVanDocu(VanDocuVO vanDocuVO) {
+        normalizeManualVanDocuAmounts(vanDocuVO);
         return vanDocuMapper.updateManualVanDocu(vanDocuVO);
+    }
+
+    private void normalizeManualVanDocuAmounts(VanDocuVO vanDocuVO) {
+        if (vanDocuVO.getConf_amt() != null) {
+            vanDocuVO.setConf_amt(vanDocuVO.getConf_amt().replace(",", ""));
+        }
+        if (vanDocuVO.getDepo_resv_amt() != null) {
+            vanDocuVO.setDepo_resv_amt(vanDocuVO.getDepo_resv_amt().replace(",", ""));
+        }
     }
 
     public boolean deleteManualVanDocu(VanDocuVO vanDocuVO) {
