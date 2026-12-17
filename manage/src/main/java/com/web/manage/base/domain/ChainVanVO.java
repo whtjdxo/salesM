@@ -12,6 +12,7 @@ public class ChainVanVO {
     private String van_id;
     private String van_pwd;
     private String term_id;
+    private String otp_key;
     private String van_use_yn;
     private String ent_dttm;
     private String ent_user_id;

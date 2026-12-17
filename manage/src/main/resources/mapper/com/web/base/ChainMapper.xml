@@ -365,6 +365,7 @@
                 , CV.VAN_ID                             AS van_id
                 , CV.VAN_PWD                            AS van_pwd
                 , CV.TERM_ID                            AS term_id
+                , CV.OTP_KEY                            AS otp_key
                 , IFNULL(TC.CHK_CD1, '')                AS van_url
                 , IFNULL(CV.USE_YN, 'N')                AS use_yn
                 , IFNULL(CV.UPT_USER_ID, CV.ENT_USER_ID) AS upt_user_id
@@ -401,11 +402,11 @@
         /* ChainMapper.insertChainVan */
         INSERT INTO TB_CHAIN_VAN (
             CHAIN_NO        , VAN_CD          , VAN_ID           , VAN_PWD
-            , TERM_ID       , USE_YN    
+            , TERM_ID       , OTP_KEY         , USE_YN
             , ENT_DTTM      , ENT_USER_ID
         ) VALUES (
             #{van_chain_no} , #{van_cd}       , #{van_id}        , #{van_pwd}
-            , #{term_id}    , #{van_use_yn}
+            , #{term_id}    , #{otp_key}      , #{van_use_yn}
             , NOW()         , #{ent_user_id}
         ) 
     </insert>
@@ -417,6 +418,7 @@
                 , VAN_CD        = #{van_cd}  
                 , VAN_ID        = #{van_id}      
                 , VAN_PWD       = #{van_pwd}
+                , OTP_KEY       = #{otp_key}
                 , USE_YN        = #{van_use_yn}
                 , UPT_USER_ID   = #{upt_user_id}
                 , UPT_DTTM      = NOW()

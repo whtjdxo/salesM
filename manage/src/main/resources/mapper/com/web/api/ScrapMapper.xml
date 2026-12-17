@@ -62,6 +62,7 @@
                         , TRIM(VN.VAN_ID)       AS loginId
                         , TRIM(VN.VAN_PWD)      AS loginPwd
                         , VN.TERM_ID            AS vanUrl
+                        , VN.OTP_KEY            AS otpKey
                 FROM 	TB_CHAIN TC
                         JOIN TB_CHAIN_VAN VN ON VN.CHAIN_NO = TC.CHAIN_NO
                                 AND VN.USE_YN = 'Y'

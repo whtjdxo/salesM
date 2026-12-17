@@ -689,6 +689,7 @@
             $('#van_id').val(data.van_id);
             $('#van_pwd').val(data.van_pwd);
             $('#term_id').val(data.term_id);       
+            $('#otp_key').val(data.otp_key);
             $('#van_use_yn').val(data.use_yn);       
             $('#van_upt_user_id').val(data.upt_user_id);
             $('#van_upt_dttm').val(data.upt_dttm);   
@@ -2351,6 +2352,16 @@
                     </div>    
                     <div class="row mb-1">
                       <div class="input-group input-group-sm mb-2">
+                        <label class="col-sm-2 col-form-label col-form-label-sm" for="otp_key">OTP KEY</label>
+                        <div class="col-sm-10">
+                          <div class="input-group input-group-sm mb-2">
+                            <input class="form-control form-control-sm" id="otp_key" type="text" name="otp_key" maxlength="50"/>
+                          </div>                           
+                        </div>
+                      </div>
+                    </div> 
+                    <div class="row mb-1">
+                      <div class="input-group input-group-sm mb-2">
                         <label class="col-sm-2 col-form-label col-form-label-sm" for="van_url">URL</label>
                         <div class="col-sm-10">
                           <div class="input-group input-group-sm mb-2">
@@ -2360,6 +2371,7 @@
                         </div>
                       </div>
                     </div>                     
+
                     <div class="row mb-1"> 
                       <div class="input-group input-group-sm mb-2"> 
                         <label class="col-sm-2 col-form-label col-form-label-sm" for="addr">수정자 / 일</label>
