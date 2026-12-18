@@ -62,7 +62,7 @@
                         , TRIM(VN.VAN_ID)       AS loginId
                         , TRIM(VN.VAN_PWD)      AS loginPwd
                         , VN.TERM_ID            AS vanUrl
-                        , VN.OTP_KEY            AS otpKey
+                        , IFNULL(VN.OTP_KEY, '') AS otpKey
                 FROM 	TB_CHAIN TC
                         JOIN TB_CHAIN_VAN VN ON VN.CHAIN_NO = TC.CHAIN_NO
                                 AND VN.USE_YN = 'Y'
@@ -132,7 +132,7 @@
                         , BIZ_NO                AS bizNo
                         , BOSS_REGNO            AS bossRegNo
                         , ACCOUNT_NM            AS accountNm
-                        , ACCOUNT_AUTH_KEY  	AS authNo    
+                        , IFNULL(ACCOUNT_AUTH_KEY, '') AS authNo
                         <!-- , CASE WHEN ACCOUNT_TP = 'PERS' THEN SUBSTR(BOSS_REGNO, 3, 6)
                                  ELSE SUBSTR(BIZ_NO, 6, 5) END AS authNo                 -->
                 FROM  (                                                                       
