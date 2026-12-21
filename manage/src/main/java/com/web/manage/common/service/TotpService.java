@@ -20,6 +20,7 @@ public class TotpService {
 
 	private static final String BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 	private static final Pattern SIX_DIGIT_CODE = Pattern.compile("\\d{6}");
+	private static final Pattern BASE32_SECRET = Pattern.compile("[A-Z2-7]{32}");
 	private static final int TIME_STEP_SECONDS = 30;
 	private static final int CODE_DIGITS = 6;
 	private static final SecureRandom RANDOM = new SecureRandom();
@@ -30,8 +31,12 @@ public class TotpService {
 		return encodeBase32(secret);
 	}
 
+	public boolean isValidSecret(String secret) {
+		return secret != null && BASE32_SECRET.matcher(secret).matches();
+	}
+
 	public Long findMatchingCounter(String secret, String code, long epochSecond) {
-		if (code == null || !SIX_DIGIT_CODE.matcher(code).matches()) {
+		if (!isValidSecret(secret) || code == null || !SIX_DIGIT_CODE.matcher(code).matches()) {
 			return null;
 		}
 

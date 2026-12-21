@@ -26,11 +26,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.web.manage.common.domain.ReturnDataVO;
 import com.web.manage.common.domain.SessionVO;
 import com.web.manage.common.service.LoginService;
-import com.web.manage.common.service.TotpSecretEncryptionService;
 import com.web.manage.common.service.TotpService;
 
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,9 +48,6 @@ public class LoginController {
 
 	@Autowired
 	private TotpService totpService;
-
-	@Autowired
-	private TotpSecretEncryptionService secretEncryptionService;
 
 	@RequestMapping("/login")
 	public String login() {
@@ -75,8 +72,8 @@ public class LoginController {
 			session.setAttribute(PENDING_USER_ID, loginUserVo.getUserId());
 			session.setAttribute(PENDING_EXPIRES_AT, System.currentTimeMillis() + PENDING_SESSION_TIMEOUT_MILLIS);
 
-			String encryptedSecret = loginService.getTotpSecret(loginUserVo.getUserId());
-			if (encryptedSecret == null || encryptedSecret.isBlank()) {
+			String storedSecret = loginService.getTotpSecret(loginUserVo.getUserId());
+			if (storedSecret == null || storedSecret.isBlank()) {
 				String secret = totpService.generateSecret();
 				session.setAttribute(PENDING_SECRET, secret);
 				result.setResultCode("ENROLL");
@@ -111,14 +108,18 @@ public class LoginController {
 			return result;
 		}
 
-		String encryptedSecret = loginService.getTotpSecret(userId);
-		if (encryptedSecret == null || encryptedSecret.isBlank()) {
+		String secret = loginService.getTotpSecret(userId);
+		if (secret == null || secret.isBlank()) {
 			result.setResultCode("99");
 			result.setResultMsg("2단계 인증 정보가 없습니다. 다시 로그인해 등록해 주세요.");
 			return result;
 		}
+		if (!totpService.isValidSecret(secret)) {
+			result.setResultCode("99");
+			result.setResultMsg("기존 OTP 정보가 새 방식과 호환되지 않습니다. 시스템 관리자에게 OTP 초기화를 요청해 주세요.");
+			return result;
+		}
 
-		String secret = secretEncryptionService.decrypt(encryptedSecret);
 		Long counter = totpService.findMatchingCounter(secret, requestBody.get("code"), totpService.currentEpochSecond());
 		if (counter == null || !loginService.acceptTotpCounter(userId, counter)) {
 			loginService.recordLoginFailure(userId);
@@ -155,8 +156,7 @@ public class LoginController {
 			return result;
 		}
 
-		String encryptedSecret = secretEncryptionService.encrypt(secret);
-		if (!loginService.enrollTotp(userId, encryptedSecret, counter)) {
+		if (!loginService.enrollTotp(userId, secret, counter)) {
 			result.setResultCode("99");
 			result.setResultMsg("인증 설정을 완료하지 못했습니다. 다시 로그인해 주세요.");
 			return result;
@@ -179,6 +179,26 @@ public class LoginController {
 
 		String uri = totpService.createProvisioningUri(userId, secret);
 		BitMatrix matrix = new QRCodeWriter().encode(uri, BarcodeFormat.QR_CODE, 240, 240);
+		ByteArrayOutputStream output = new ByteArrayOutputStream();
+		MatrixToImageWriter.writeToStream(matrix, "PNG", output);
+		return ResponseEntity.ok()
+				.contentType(MediaType.IMAGE_PNG)
+				.header("Cache-Control", "no-store")
+				.body(output.toByteArray());
+	}
+
+	@GetMapping("/totp/install-qr")
+	public ResponseEntity<byte[]> totpInstallQr(@RequestParam String platform) throws WriterException, IOException {
+		String storeUrl;
+		if ("android".equals(platform)) {
+			storeUrl = "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2";
+		} else if ("ios".equals(platform)) {
+			storeUrl = "https://apps.apple.com/app/google-authenticator/id388497605";
+		} else {
+			return ResponseEntity.badRequest().build();
+		}
+
+		BitMatrix matrix = new QRCodeWriter().encode(storeUrl, BarcodeFormat.QR_CODE, 240, 240);
 		ByteArrayOutputStream output = new ByteArrayOutputStream();
 		MatrixToImageWriter.writeToStream(matrix, "PNG", output);
 		return ResponseEntity.ok()

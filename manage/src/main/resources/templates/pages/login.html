@@ -184,6 +184,16 @@
             location.reload();
           });
         });
+        $("#btnToggleOtpInstallGuide").on("click", function () {
+          var guide = $("#otpInstallGuide");
+          var expanded = $(this).attr("aria-expanded") === "true";
+          $(this).attr("aria-expanded", String(!expanded));
+          guide.toggle(!expanded);
+          if (!expanded && !$("#totpInstallQrAndroid").attr("src")) {
+            $("#totpInstallQrAndroid").attr("src", "/totp/install-qr?platform=android");
+            $("#totpInstallQrIos").attr("src", "/totp/install-qr?platform=ios");
+          }
+        });
       });
     </script>
   </head>
@@ -239,9 +249,31 @@
                   <h5 id="totpTitle">2단계 인증</h5>
                   <p id="totpDescription" class="small text-body-secondary"></p>
                   <div id="totpEnrollment" class="text-center mb-3" style="display: none;">
+                    <div class="mb-3">
+                      <button class="btn btn-link p-0" type="button" id="btnToggleOtpInstallGuide"
+                        aria-expanded="false" aria-controls="otpInstallGuide">Google OTP 앱이 없으신가요?</button>
+                      <div id="otpInstallGuide" class="border rounded p-3 mt-2 text-start" style="display: none;">
+                        <p class="small mb-2">먼저 휴대폰에 Google Authenticator 앱을 설치해 주세요. 현재 화면을 다른 기기에서 보고 있다면 카메라로 QR을 스캔하고, 같은 휴대폰에서 진행 중이면 아래 설치 버튼을 눌러 주세요.</p>
+                        <div class="row g-2 text-center">
+                          <div class="col-6">
+                            <a class="btn btn-sm btn-outline-primary w-100" href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2" target="_blank" rel="noopener noreferrer">Google Play 설치</a>
+                            <img id="totpInstallQrAndroid" alt="Google Play 앱 설치 QR 코드" width="100" height="100" class="mt-2" />
+                            <div class="small text-body-secondary">Android</div>
+                          </div>
+                          <div class="col-6">
+                            <a class="btn btn-sm btn-outline-primary w-100" href="https://apps.apple.com/app/google-authenticator/id388497605" target="_blank" rel="noopener noreferrer">App Store 설치</a>
+                            <img id="totpInstallQrIos" alt="App Store 앱 설치 QR 코드" width="100" height="100" class="mt-2" />
+                            <div class="small text-body-secondary">iPhone</div>
+                          </div>
+                        </div>
+                        <p class="small mt-2 mb-0">앱 게시자가 Google LLC인지 확인한 뒤 설치하세요.</p>
+                      </div>
+                    </div>
+                    <p class="small text-start mb-2">앱을 열고 <strong>+</strong> 버튼을 눌러 아래 등록 QR 코드를 스캔하세요.</p>
                     <img id="totpQr" alt="인증 앱 등록 QR 코드" width="240" height="240" />
-                    <p class="small mt-2 mb-1">QR 코드를 사용할 수 없다면 아래 키를 인증 앱에 직접 입력하세요.</p>
+                    <p class="small mt-2 mb-1">등록 QR 코드를 스캔할 수 없다면 아래 키를 인증 앱에 직접 입력하세요.</p>
                     <code id="totpSecret" class="user-select-all"></code>
+                    <p class="small text-start mt-3 mb-0">등록이 끝나면 앱에 표시되는 6자리 코드를 입력해 주세요. 코드는 30초마다 바뀝니다.</p>
                   </div>
                   <div class="mb-3">
                     <label class="form-label" for="totpCode">인증 코드</label>
@@ -250,6 +282,7 @@
                   </div>
                   <button class="btn btn-primary d-block w-100" type="button" id="btnVerifyTotp">확인</button>
                   <button class="btn btn-link d-block w-100 mt-2" type="button" id="btnRestartLogin">로그인 처음으로</button>
+                  <p class="small text-body-secondary text-center mt-3 mb-0">휴대폰을 분실하였거나 교체하신 경우 관리자에게 초기화 요청을 해주세요.</p>
                 </section>
                 </div>
             </div>

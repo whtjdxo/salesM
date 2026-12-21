@@ -1,8 +1,8 @@
 package com.web.manage.common.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,14 +32,9 @@ class TotpServiceTest {
 	}
 
 	@Test
-	void encryptsAndDecryptsStoredAuthenticatorSecrets() {
-		TotpSecretEncryptionService encryptionService =
-				new TotpSecretEncryptionService("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
-		String secret = totpService.generateSecret();
-
-		String encrypted = encryptionService.encrypt(secret);
-
-		assertNotEquals(secret, encrypted);
-		assertEquals(secret, encryptionService.decrypt(encrypted));
+	void rejectsMalformedStoredSecretsWithoutTryingToGenerateACode() {
+		assertFalse(totpService.isValidSecret("not-a-totp-secret"));
+		assertNull(totpService.findMatchingCounter("not-a-totp-secret", "123456", 59));
 	}
+
 }

@@ -71,7 +71,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(authInterceptor).excludePathPatterns("/login", "/chkLogin",
                 "/register", "/registerProcess", "/error", "/logout", "/upload/**", "/js/**", "/css/**", "/img/**",
                 "/vendors/**", "/data/**", "/logos/**", "/video/**", "/api/**", "/app/api/**",
-                "/verifyTotp", "/enrollTotp", "/totp/qr", "/totp/cancel");
+                "/verifyTotp", "/enrollTotp", "/totp/qr", "/totp/install-qr", "/totp/cancel");
         ;
     }
 }
