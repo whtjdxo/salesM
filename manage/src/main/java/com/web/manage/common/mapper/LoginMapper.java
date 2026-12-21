@@ -16,15 +16,17 @@ public interface LoginMapper {
 
 	SessionVO getUserRetrieveById(String userId);
 
+	int isLoginLocked(String userId);
+
+	int recordLoginFailure(String userId);
+
+	int resetLoginFailures(String userId);
+
 	String getTotpSecret(String userId);
 
 	int enrollTotp(HashMap<String, Object> parameters);
 
 	int acceptTotpCounter(HashMap<String, Object> parameters);
-
-	int isTotpLocked(String userId);
-
-	int recordTotpFailure(String userId);
 
     String getAuthGrp(String userId);
 

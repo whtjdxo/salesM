@@ -175,8 +175,7 @@ public class UserMngController {
         return result;
 	}
 
-    // 2중인증 적용시해제
-    // @RequestMapping(value = "/totpReset", method = RequestMethod.POST)
+    @RequestMapping(value = "/totpReset", method = RequestMethod.POST)
     public @ResponseBody ReturnDataVO resetTotp(@RequestParam("user_id") String userId,
             @RequestParam("csrf_token") String csrfToken, HttpSession session) {
         ReturnDataVO result = new ReturnDataVO();

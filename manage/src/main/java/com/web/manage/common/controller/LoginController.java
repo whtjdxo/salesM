@@ -59,10 +59,14 @@ public class LoginController {
 	@RequestMapping("/chkLogin")
 	public @ResponseBody ReturnDataVO chkLogin(@RequestBody HashMap<String, Object> loginMap, HttpServletRequest request) {
 		ReturnDataVO result = new ReturnDataVO();
+		String userId = loginMap.get("userId") == null ? null : loginMap.get("userId").toString().trim();
+		loginMap.put("userId", userId);
+		if (userId != null && loginService.isLoginLocked(userId)) {
+			return loginFailed();
+		}
+
 		SessionVO loginUserVo = loginService.getUserRetrieve(loginMap);
-		if(loginUserVo != null ){
-			// 2중인증 적용시해제
-			/*
+		if (loginUserVo != null) {
 			HttpSession oldSession = request.getSession(false);
 			if (oldSession != null) {
 				oldSession.invalidate();
@@ -82,22 +86,16 @@ public class LoginController {
 				result.setResultCode("VERIFY");
 				result.setResultMsg("인증 앱의 6자리 코드를 입력해 주세요.");
 			}
-			*/
-			HttpSession oldSession = request.getSession(false);
-			if (oldSession != null) {
-				oldSession.invalidate();
-			}
-			return completeLogin(loginUserVo.getUserId(), null, request);
-		} else {
-			result.setResultCode("99");
-			result.setResultMsg("아이디 또는 비밀번호가 일치하지 않습니다.");
+			return result;
 		}
 
-		return result;
+		if (userId != null) {
+			loginService.recordLoginFailure(userId);
+		}
+		return loginFailed();
 	}
 
-	// 2중인증 적용시해제
-	// @PostMapping("/verifyTotp")
+	@PostMapping("/verifyTotp")
 	public @ResponseBody ReturnDataVO verifyTotp(@RequestBody Map<String, String> requestBody,
 			HttpServletRequest request) {
 		ReturnDataVO result = new ReturnDataVO();
@@ -107,9 +105,9 @@ public class LoginController {
 		}
 
 		String userId = (String) session.getAttribute(PENDING_USER_ID);
-		if (loginService.isTotpLocked(userId)) {
+		if (loginService.isLoginLocked(userId)) {
 			result.setResultCode("99");
-			result.setResultMsg("인증 시도 횟수를 초과했습니다. 5분 후 다시 시도해 주세요.");
+			result.setResultMsg("로그인할 수 없습니다. 다시 처음부터 시도해 주세요.");
 			return result;
 		}
 
@@ -123,7 +121,7 @@ public class LoginController {
 		String secret = secretEncryptionService.decrypt(encryptedSecret);
 		Long counter = totpService.findMatchingCounter(secret, requestBody.get("code"), totpService.currentEpochSecond());
 		if (counter == null || !loginService.acceptTotpCounter(userId, counter)) {
-			loginService.recordTotpFailure(userId);
+			loginService.recordLoginFailure(userId);
 			result.setResultCode("99");
 			result.setResultMsg("인증 코드가 올바르지 않거나 이미 사용되었습니다.");
 			return result;
@@ -132,8 +130,7 @@ public class LoginController {
 		return completeLogin(userId, session, request);
 	}
 
-	// 2중인증 적용시해제
-	// @PostMapping("/enrollTotp")
+	@PostMapping("/enrollTotp")
 	public @ResponseBody ReturnDataVO enrollTotp(@RequestBody Map<String, String> requestBody,
 			HttpServletRequest request) {
 		ReturnDataVO result = new ReturnDataVO();
@@ -144,7 +141,7 @@ public class LoginController {
 
 		String userId = (String) session.getAttribute(PENDING_USER_ID);
 		String secret = (String) session.getAttribute(PENDING_SECRET);
-		if (secret == null || loginService.isTotpLocked(userId)) {
+		if (secret == null || loginService.isLoginLocked(userId)) {
 			result.setResultCode("99");
 			result.setResultMsg("인증 설정을 계속할 수 없습니다. 처음부터 다시 로그인해 주세요.");
 			return result;
@@ -152,7 +149,7 @@ public class LoginController {
 
 		Long counter = totpService.findMatchingCounter(secret, requestBody.get("code"), totpService.currentEpochSecond());
 		if (counter == null) {
-			loginService.recordTotpFailure(userId);
+			loginService.recordLoginFailure(userId);
 			result.setResultCode("99");
 			result.setResultMsg("인증 코드가 올바르지 않습니다.");
 			return result;
@@ -168,8 +165,7 @@ public class LoginController {
 		return completeLogin(userId, session, request);
 	}
 
-	// 2중인증 적용시해제
-	// @GetMapping("/totp/qr")
+	@GetMapping("/totp/qr")
 	public ResponseEntity<byte[]> totpQr(HttpServletRequest request) throws WriterException, IOException {
 		HttpSession session = getValidPendingSession(request);
 		if (session == null) {
@@ -191,8 +187,7 @@ public class LoginController {
 				.body(output.toByteArray());
 	}
 
-	// 2중인증 적용시해제
-	// @PostMapping("/totp/cancel")
+	@PostMapping("/totp/cancel")
 	public @ResponseBody ReturnDataVO cancelTotp(HttpServletRequest request) {
 		HttpSession session = request.getSession(false);
 		if (session != null) {
@@ -223,6 +218,13 @@ public class LoginController {
 		return result;
 	}
 
+	private ReturnDataVO loginFailed() {
+		ReturnDataVO result = new ReturnDataVO();
+		result.setResultCode("99");
+		result.setResultMsg("로그인할 수 없습니다. 아이디/비밀번호를 확인하거나 잠시 후 다시 시도해 주세요.");
+		return result;
+	}
+
 	private ReturnDataVO completeLogin(String userId, HttpSession pendingSession, HttpServletRequest request) {
 		ReturnDataVO result = new ReturnDataVO();
 		SessionVO loginUserVo = loginService.getUserRetrieveById(userId);
@@ -248,6 +250,7 @@ public class LoginController {
 		menu3rdList = loginService.getMenuRetrieve3rd(loginUserVo);
 		loginUserVo.setMenu3rd(menu3rdList);
 
+		loginService.resetLoginFailures(userId);
 		if (pendingSession != null) {
 			pendingSession.invalidate();
 		}
@@ -255,8 +258,7 @@ public class LoginController {
 		session.setAttribute("userId", loginUserVo.getUserId());
 		session.setAttribute("S_USER", loginUserVo);
 		session.setAttribute("S_LOGIN_YN", "Y");
-		// 2중인증 적용시해제
-		// session.setAttribute("S_TOTP_VERIFIED", "Y");
+		session.setAttribute("S_TOTP_VERIFIED", "Y");
 		session.setAttribute("theme", "default");
 		result.setResultCode("00");
 		result.setResultMsg("로그인 성공");

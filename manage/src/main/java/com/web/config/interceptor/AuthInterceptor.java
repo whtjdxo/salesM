@@ -34,8 +34,7 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         if (session == null
                 || !"Y".equals(session.getAttribute("S_LOGIN_YN"))
-                // 2중인증 적용시해제
-                // || !"Y".equals(session.getAttribute("S_TOTP_VERIFIED"))
+                || !"Y".equals(session.getAttribute("S_TOTP_VERIFIED"))
                 || session.getAttribute("S_USER") == null) {
 			logger.debug((String) request.getAttribute("S_LOGIN_YN"));
 			response.sendRedirect("/login");

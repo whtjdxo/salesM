@@ -30,6 +30,18 @@ public class LoginService {
         return loginMapper.getUserRetrieveById(userId);
     }
 
+    public boolean isLoginLocked(String userId) {
+        return loginMapper.isLoginLocked(userId) == 1;
+    }
+
+    public void recordLoginFailure(String userId) {
+        loginMapper.recordLoginFailure(userId);
+    }
+
+    public void resetLoginFailures(String userId) {
+        loginMapper.resetLoginFailures(userId);
+    }
+
     public String getTotpSecret(String userId) {
         return loginMapper.getTotpSecret(userId);
     }
@@ -47,14 +59,6 @@ public class LoginService {
         parameters.put("userId", userId);
         parameters.put("counter", counter);
         return loginMapper.acceptTotpCounter(parameters) == 1;
-    }
-
-    public boolean isTotpLocked(String userId) {
-        return loginMapper.isTotpLocked(userId) == 1;
-    }
-
-    public void recordTotpFailure(String userId) {
-        loginMapper.recordTotpFailure(userId);
     }
 
     public String getAuthGrp(String userId) {

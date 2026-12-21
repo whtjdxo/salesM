@@ -51,6 +51,36 @@
          LIMIT 1
   </select>
 
+  <select id="isLoginLocked" parameterType="string" resultType="int">
+      SELECT COALESCE(MAX(CASE WHEN totp_locked_until &gt; NOW() THEN 1 ELSE 0 END), 0)
+        FROM tb_user
+       WHERE user_id = #{userId}
+         AND use_yn = 'Y'
+  </select>
+
+  <update id="recordLoginFailure" parameterType="string">
+      UPDATE tb_user
+         SET totp_locked_until = CASE
+                 WHEN totp_failed_attempts + 1 &gt;= 5 THEN DATE_ADD(NOW(), INTERVAL 15 MINUTE)
+                 ELSE totp_locked_until
+             END
+           , totp_failed_attempts = CASE
+                 WHEN totp_failed_attempts + 1 &gt;= 5 THEN 0
+                 ELSE totp_failed_attempts + 1
+             END
+       WHERE user_id = #{userId}
+         AND use_yn = 'Y'
+         AND (totp_locked_until IS NULL OR totp_locked_until &lt;= NOW())
+  </update>
+
+  <update id="resetLoginFailures" parameterType="string">
+      UPDATE tb_user
+         SET totp_failed_attempts = 0
+           , totp_locked_until = NULL
+       WHERE user_id = #{userId}
+         AND use_yn = 'Y'
+  </update>
+
   <select id="getTotpSecret" parameterType="string" resultType="string">
       SELECT totp_secret_enc
         FROM tb_user
@@ -79,28 +109,6 @@
          AND use_yn = 'Y'
          AND totp_secret_enc IS NOT NULL
          AND totp_last_counter &lt; #{counter}
-         AND (totp_locked_until IS NULL OR totp_locked_until &lt;= NOW())
-  </update>
-
-  <select id="isTotpLocked" parameterType="string" resultType="int">
-      SELECT COALESCE(MAX(CASE WHEN totp_locked_until &gt; NOW() THEN 1 ELSE 0 END), 0)
-        FROM tb_user
-       WHERE user_id = #{userId}
-         AND use_yn = 'Y'
-  </select>
-
-  <update id="recordTotpFailure" parameterType="string">
-      UPDATE tb_user
-         SET totp_locked_until = CASE
-                 WHEN totp_failed_attempts + 1 &gt;= 5 THEN DATE_ADD(NOW(), INTERVAL 5 MINUTE)
-                 ELSE totp_locked_until
-             END
-           , totp_failed_attempts = CASE
-                 WHEN totp_failed_attempts + 1 &gt;= 5 THEN 0
-                 ELSE totp_failed_attempts + 1
-             END
-       WHERE user_id = #{userId}
-         AND use_yn = 'Y'
          AND (totp_locked_until IS NULL OR totp_locked_until &lt;= NOW())
   </update>
 

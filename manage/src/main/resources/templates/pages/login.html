@@ -59,8 +59,6 @@
           $("#rememberId").prop("checked", true);
         }
 
-        // 2중인증 적용시해제
-        /*
         function showTotpStep(enrollment, secret) {
           $("#loginForm").hide();
           $("#totpTitle").text(enrollment ? "2단계 인증 등록" : "2단계 인증");
@@ -76,6 +74,8 @@
           $("#totpCode").val("").trigger("focus");
         }
 
+        var totpVerificationPending = false;
+
         function verifyTotp() {
           var code = $("#totpCode").val().trim();
           if (!/^\d{6}$/.test(code)) {
@@ -83,7 +83,12 @@
             $("#totpCode").trigger("focus");
             return;
           }
+          if (totpVerificationPending) {
+            return;
+          }
 
+          totpVerificationPending = true;
+          $("#totpCode, #btnVerifyTotp").prop("disabled", true);
           var endpoint = $("#totpEnrollment").is(":visible") ? "/enrollTotp" : "/verifyTotp";
           $.ajax({
             url: endpoint,
@@ -94,16 +99,19 @@
               if (data.resultCode === "00") {
                 location.href = "/main";
               } else {
+                totpVerificationPending = false;
+                $("#totpCode, #btnVerifyTotp").prop("disabled", false);
                 alert(data.resultMsg || "인증 코드 확인에 실패했습니다.");
                 $("#totpCode").val("").trigger("focus");
               }
             },
             error: function () {
+              totpVerificationPending = false;
+              $("#totpCode, #btnVerifyTotp").prop("disabled", false);
               alert("2단계 인증 요청에 실패했습니다. 다시 시도해 주세요.");
             }
           });
         }
-        */
 
         $("#btnLogin").on("click", function () {
           var userId = $("#userId").val().trim();
@@ -134,16 +142,10 @@
             contentType: "application/json",
             data: JSON.stringify({ userId: userId, userPwd: userPwd }),
             success: function (data) {
-              // 2중인증 적용시해제
-              /*
               if (data.resultCode === "ENROLL") {
                 showTotpStep(true, data.returnVal);
               } else if (data.resultCode === "VERIFY") {
                 showTotpStep(false, "");
-              } else
-              */
-              if (data.resultCode === "00") {
-                location.href = "/main";
               } else {
                 alert(data.resultMsg || "아이디 또는 비밀번호가 일치하지 않습니다.");
               }
@@ -166,9 +168,12 @@
           }
         });
 
-        // 2중인증 적용시해제
-        /*
         $("#btnVerifyTotp").on("click", verifyTotp);
+        $("#totpCode").on("input", function () {
+          if (/^\d{6}$/.test($(this).val())) {
+            verifyTotp();
+          }
+        });
         $("#totpCode").on("keydown", function (e) {
           if (e.key === "Enter") {
             verifyTotp();
@@ -179,7 +184,6 @@
             location.reload();
           });
         });
-        */
       });
     </script>
   </head>
@@ -231,7 +235,6 @@
                     <button class="btn btn-primary d-block w-100 mt-3" type="button" name="btnLogin" id="btnLogin">Login</button>
                   </div>
                 </form>
-                <!-- 2중인증 적용시해제
                 <section id="totpStep" style="display: none;">
                   <h5 id="totpTitle">2단계 인증</h5>
                   <p id="totpDescription" class="small text-body-secondary"></p>
@@ -248,7 +251,6 @@
                   <button class="btn btn-primary d-block w-100" type="button" id="btnVerifyTotp">확인</button>
                   <button class="btn btn-link d-block w-100 mt-2" type="button" id="btnRestartLogin">로그인 처음으로</button>
                 </section>
-                -->
                 </div>
             </div>
           </div>
