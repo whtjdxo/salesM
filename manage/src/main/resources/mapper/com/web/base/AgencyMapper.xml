@@ -132,4 +132,27 @@
                 upt_dttm        = NOW()
         WHERE  agency_cd = #{agency_cd}
     </update> 
+
+    <select id="getCeoUserIdByAgencyCd" parameterType="string" resultType="string">
+        SELECT TU.USER_ID
+          FROM TB_AGENCY TA
+          JOIN TB_USER TU ON TU.USER_ID = TA.CEO_ID
+         WHERE TA.AGENCY_CD = #{agencyCd}
+           AND TA.USE_YN = 'Y'
+           AND TU.USE_YN = 'Y'
+         LIMIT 1
+    </select>
+
+    <update id="resetCeoTotp" parameterType="hashMap">
+        UPDATE TB_USER TU
+        JOIN TB_AGENCY TA ON TA.CEO_ID = TU.USER_ID
+           SET TU.TOTP_SECRET_ENC = NULL
+             , TU.TOTP_LAST_COUNTER = -1
+             , TU.TOTP_FAILED_ATTEMPTS = 0
+             , TU.TOTP_LOCKED_UNTIL = NULL
+         WHERE TA.AGENCY_CD = #{agencyCd}
+           AND TA.USE_YN = 'Y'
+           AND TU.USER_ID = #{userId}
+           AND TU.USE_YN = 'Y'
+    </update>
 </mapper>

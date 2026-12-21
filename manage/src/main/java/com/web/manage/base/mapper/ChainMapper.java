@@ -35,6 +35,8 @@ public interface ChainMapper {
 
     boolean updateChain(ChainVO chainVO);
     boolean updateChainCont(ChainVO chainVO);
+    String getCeoUserIdByChainNo(String chainNo);
+    int resetCeoTotp(HashMap<String, String> parameters);
     
     boolean insertChainVan(ChainVanVO chainVanVO);
     boolean updateChainVan(ChainVanVO chainVanVO);

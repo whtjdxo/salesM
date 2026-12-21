@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.web.manage.base.mapper.ChainMapper;
 import com.web.manage.user.domain.UserVO;
@@ -86,6 +87,20 @@ public class ChainService {
 
     public boolean updateChainCont(ChainVO chainVO) {
         return chainMapper.updateChainCont(chainVO); 
+    }
+
+    @Transactional
+    public boolean resetCeoTotp(String chainNo) {
+        String ceoUserId = chainMapper.getCeoUserIdByChainNo(chainNo);
+        if (ceoUserId == null || ceoUserId.isBlank()) {
+            return false;
+        }
+
+        HashMap<String, String> parameters = new HashMap<>();
+        parameters.put("chainNo", chainNo);
+        parameters.put("userId", ceoUserId);
+        chainMapper.resetCeoTotp(parameters);
+        return true;
     }
 
     public boolean insertChainVan(ChainVanVO chainVanVO ) {

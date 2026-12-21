@@ -64,4 +64,18 @@ public class AgencyService {
     public boolean UpdateAgencyCont(AgencyVO agencyVO) {
         return agencyMapper.UpdateAgencyCont(agencyVO);
     }
+
+    @Transactional
+    public boolean resetCeoTotp(String agencyCd) {
+        String ceoUserId = agencyMapper.getCeoUserIdByAgencyCd(agencyCd);
+        if (ceoUserId == null || ceoUserId.isBlank()) {
+            return false;
+        }
+
+        HashMap<String, String> parameters = new HashMap<>();
+        parameters.put("agencyCd", agencyCd);
+        parameters.put("userId", ceoUserId);
+        agencyMapper.resetCeoTotp(parameters);
+        return true;
+    }
 }

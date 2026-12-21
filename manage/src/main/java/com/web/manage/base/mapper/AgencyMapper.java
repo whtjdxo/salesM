@@ -22,5 +22,7 @@ public interface AgencyMapper {
 
     boolean UpdateAgency(AgencyVO agencyVO);
     boolean UpdateAgencyCont(AgencyVO agencyVO);
+    String getCeoUserIdByAgencyCd(String agencyCd);
+    int resetCeoTotp(HashMap<String, String> parameters);
 }
 

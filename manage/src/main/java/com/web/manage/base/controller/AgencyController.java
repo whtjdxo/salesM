@@ -1,11 +1,18 @@
 package com.web.manage.base.controller;
 
 import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +41,9 @@ import jakarta.servlet.http.HttpSession;
 @Controller
 @RequestMapping("/base/organ/agencyMng")
 public class AgencyController {
+    private static final Logger logger = LoggerFactory.getLogger(AgencyController.class);
+    private static final String TOTP_RESET_CSRF_TOKEN = "S_AGENCY_TOTP_RESET_CSRF_TOKEN";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     @Autowired
     private AgencyService agencyService;
@@ -43,8 +53,48 @@ public class AgencyController {
     private CommonService commonService;
 
     @RequestMapping("view")
-    public String view() {
+    public String view(HttpSession session, Model model) {
+        String csrfToken = (String) session.getAttribute(TOTP_RESET_CSRF_TOKEN);
+        if (csrfToken == null) {
+            byte[] tokenBytes = new byte[32];
+            RANDOM.nextBytes(tokenBytes);
+            csrfToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
+            session.setAttribute(TOTP_RESET_CSRF_TOKEN, csrfToken);
+        }
+        model.addAttribute("totpResetToken", csrfToken);
         return "pages/base/agencyMng";
+    }
+
+    @RequestMapping(value = "/resetCeoTotp", method = RequestMethod.POST)
+    public @ResponseBody ReturnDataVO resetCeoTotp(
+            @RequestParam("agency_cd") String agencyCd,
+            @RequestParam("csrf_token") String csrfToken,
+            HttpSession session) {
+        ReturnDataVO result = new ReturnDataVO();
+        SessionVO member = (SessionVO) session.getAttribute("S_USER");
+        if (member == null || !"AG0001".equals(member.getAuthGrpCd())) {
+            result.setResultCode("F000");
+            result.setResultMsg("시스템 관리자만 대리점 대표자의 OTP를 초기화할 수 있습니다.");
+            return result;
+        }
+
+        String expectedToken = (String) session.getAttribute(TOTP_RESET_CSRF_TOKEN);
+        if (expectedToken == null || csrfToken == null || !MessageDigest.isEqual(
+                expectedToken.getBytes(StandardCharsets.UTF_8), csrfToken.getBytes(StandardCharsets.UTF_8))) {
+            result.setResultCode("F000");
+            result.setResultMsg("요청을 확인할 수 없습니다. 화면을 새로고침한 뒤 다시 시도해 주세요.");
+            return result;
+        }
+
+        if (agencyService.resetCeoTotp(agencyCd)) {
+            logger.info("TOTP reset for agency {} by administrator {}", agencyCd, member.getUserId());
+            result.setResultCode("S000");
+            result.setResultMsg("대리점 대표자의 OTP가 초기화되었습니다. 다음 로그인 때 새 인증 앱을 등록해야 합니다.");
+        } else {
+            result.setResultCode("F000");
+            result.setResultMsg("대리점 대표자 계정을 찾을 수 없거나 초기화에 실패했습니다.");
+        }
+        return result;
     }
     @RequestMapping("list")    
     public @ResponseBody String list(@RequestBody HashMap<String, Object> hashmapParam, HttpSession session) {         
