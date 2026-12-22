@@ -1871,7 +1871,7 @@
                         </div>
                       </div>
                     </div>   
-                    <div class="row mb-1" th:if="${session.S_USER.authGrpCd == 'AG0001'}">
+                    <div class="row mb-1" th:if="${session.S_USER.authGrpCd == 'AG0001' or session.S_USER.authGrpCd == 'AG0002'}">
                       <div class="col-sm-10 offset-sm-2">
                         <button type="button" class="btn btn-warning btn-sm" id="btn_reset_chain_ceo_totp"
                           th:data-reset-token="${totpResetToken}" style="display: none">대표자 OTP 초기화</button>

@@ -436,7 +436,7 @@
                         <div class="input-group input-group-sm">
                           <input class="form-control form-control-sm" id="ceo_pwd" type="password" name="ceo_pwd" maxlength="20" required />
                           <button type="button" class="btn btn-warning" id="btn_reset_agency_ceo_totp"
-                            th:if="${session.S_USER.authGrpCd == 'AG0001'}"
+                            th:if="${session.S_USER.authGrpCd == 'AG0001' or session.S_USER.authGrpCd == 'AG0002'}"
                             th:data-reset-token="${totpResetToken}" style="display: none">OTP 초기화</button>
                         </div>
                       </div>                  

@@ -72,7 +72,8 @@ public class AgencyController {
             HttpSession session) {
         ReturnDataVO result = new ReturnDataVO();
         SessionVO member = (SessionVO) session.getAttribute("S_USER");
-        if (member == null || !"AG0001".equals(member.getAuthGrpCd())) {
+        if (member == null
+                || (!"AG0001".equals(member.getAuthGrpCd()) && !"AG0002".equals(member.getAuthGrpCd()))) {
             result.setResultCode("F000");
             result.setResultMsg("시스템 관리자만 대리점 대표자의 OTP를 초기화할 수 있습니다.");
             return result;

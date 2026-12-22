@@ -391,7 +391,13 @@
             <div class="input-group input-group-sm mb-2">
               <label class="col-sm-3 col-form-label col-form-label-sm" for="user_pwd">PASSWORD</label>                  
               <div class="col-sm-9">
-                <input class="form-control form-control-sm" id="user_pwd" type="password" name="user_pwd" maxlength="20" required /> 
+                <div class="input-group input-group-sm">
+                  <input class="form-control form-control-sm" id="user_pwd" type="password" name="user_pwd" maxlength="20" required />
+                  <button type="button" class="btn btn-warning" id="btn_reset_totp"
+                    th:if="${session.S_USER.authGrpCd == 'AG0001' or session.S_USER.authGrpCd == 'AG0002'}"
+                    th:data-current-user="${session.S_USER.userId}"
+                    th:data-reset-token="${totpResetToken}" style="display: none">OTP 초기화</button>
+                </div>
               </div>                  
             </div>    
             <div class="input-group input-group-sm mb-2">
@@ -458,10 +464,6 @@
               <button type="button" class="btn btn-info text-end" id="btn_clear"><i class="fa fa-check"></i>신규</button>
               <button type="button" class="btn btn-primary text-end" id="btn_update" style="display: none"><i class="fa fa-paste"></i>저장</button>
               <button type="button" class="btn btn-primary text-end" id="btn_create"><i class="fa fa-paste"></i>저장</button>
-              <button type="button" class="btn btn-warning text-end" id="btn_reset_totp"
-                th:if="${session.S_USER.authGrpCd == 'AG0001'}"
-                th:data-current-user="${session.S_USER.userId}"
-                th:data-reset-token="${totpResetToken}" style="display: none">2FA 초기화</button>
             </p>
           </form>
         </div>
