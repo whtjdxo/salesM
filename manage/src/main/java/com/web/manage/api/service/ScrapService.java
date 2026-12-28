@@ -48,6 +48,10 @@ public class ScrapService {
         return scrapMapper.getUserAuthKeyCheck(scrapUserVo) ;
     }
 
+    public List<HashMap<String, Object>> getVanList() {
+        return scrapMapper.getVanList();
+    }
+
     public List<HashMap<String, Object>> getVanChainList(ScrapCompVO scrapCompVO) {
         return scrapMapper.getVanChainList(scrapCompVO);
     }

@@ -22,6 +22,7 @@ public interface ScrapMapper {
     int getUserCheck(ScrapUserVO scrapUserVo);    
     boolean setUserAuthKey(ScrapUserVO scrapUserVo);
     int getUserAuthKeyCheck(ScrapUserVO scrapUserVo);
+    List<HashMap<String, Object>> getVanList();
 
     public List<HashMap<String, Object>> getVanChainList(ScrapCompVO scrapCompVO);
     public List<HashMap<String, Object>> getBankChainList(ScrapCompVO scrapCompVO);

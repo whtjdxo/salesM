@@ -21,8 +21,19 @@
                    <!-- AND  USER_PWD    = SHA2(#{userPwd}, 256) -->
                    AND  USER_AUTH_KEY = #{userAuthKey}
                    AND  USE_YN      = 'Y'                
-        </select>                     
+        </select>
 
+        <select id ="getVanList" resultType="java.util.HashMap">
+			SELECT  DISTINCT CV.VAN_CD van_cd
+					, TC.CODE_NM 	as van_nm
+					, TC.CHK_CD2 	as scrap_app	
+			FROM  TB_CHAIN_VAN CV
+					JOIN TB_CODE TC ON TC.CODE = CV.VAN_CD
+					AND TC.CODE_GRP_CD = 'VAN_CD' 
+			WHERE  CV.USE_YN  = 'Y'
+			ORDER  BY CV.VAN_CD
+        </select>
+		
         <update id="setUserAuthKey" parameterType="com.web.manage.api.domain.ScrapUserVO">
                 UPDATE  TB_USER
                    SET  USER_AUTH_KEY   = #{userAuthKey}

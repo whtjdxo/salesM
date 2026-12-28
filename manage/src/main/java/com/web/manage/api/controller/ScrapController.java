@@ -80,6 +80,38 @@ public class ScrapController {
                 .body(jString);
     }
 
+    @RequestMapping(value = "/getScrapVanList.action", method = RequestMethod.POST, consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    public @ResponseBody ResponseEntity<String> getVanList(@RequestParam("userId") String userId
+                                                , @RequestParam("apiAuthKey") String apiAuthKey) {
+        HashMap<String, Object> hashmapResult = new HashMap<String, Object>();
+        ScrapUserVO scrapUserVo = new ScrapUserVO();
+        scrapUserVo.setUserId(userId);
+        scrapUserVo.setUserAuthKey(apiAuthKey);
+
+        Gson gson = new Gson();
+        if (scrapService.getUserAuthKeyCheck(scrapUserVo) <= 0) {
+            hashmapResult.put("repCd", "9001");
+            hashmapResult.put("repMsg", "User AuthKey Check Fail~");
+            hashmapResult.put("apiAuthKey", "");
+        } else {
+            try {
+                List<HashMap<String, Object>> resultList = scrapService.getVanList();
+                hashmapResult.put("repCd", "0000");
+                hashmapResult.put("repMsg", "Get Data List");
+                hashmapResult.put("repData", resultList);
+            } catch (Exception e) {
+                hashmapResult.put("repCd", "9100");
+                hashmapResult.put("repMsg", "Get Data List Fail");
+                hashmapResult.put("repData", null);
+            }
+        }
+
+        return ResponseEntity
+                .ok()
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .body(gson.toJson(hashmapResult));
+    }
+
     @RequestMapping(value = "/getScrapVanCompList.action", method = RequestMethod.POST, consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public @ResponseBody ResponseEntity<String> getVanChainList(@RequestParam("vanCd") String vanCd
                                                 , @RequestParam("chainNo") String chainNo
