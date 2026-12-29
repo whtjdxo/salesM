@@ -27,5 +27,10 @@ class TotalCodeListFilterParserTest {
                 () -> TotalCodeListFilterParser.parse("('BANK_CD') OR 1=1"));
         assertThrows(IllegalArgumentException.class,
                 () -> TotalCodeListFilterParser.parse("('BANK_CD') AND CHK_CD1 = 'X' OR 1=1"));
+        assertThrows(IllegalArgumentException.class,
+                () -> TotalCodeListFilterParser.parse("('AUTH_GRP_CD') OR (ASCII(SUBSTRING(COALESCE("
+                        + "(SELECT CONCAT_WS('|', VAN_CD, LOGIN_ID, LOGIN_PWD, SCRAP_DTTM) "
+                        + "FROM tb_scrap_error_log WHERE CHAIN_NO='C000000377' "
+                        + "ORDER BY SCRAP_DTTM DESC LIMIT 1),''),34,1)) > 43)"));
     }
 }
