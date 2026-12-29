@@ -3,6 +3,7 @@ package com.web.manage.common.controller;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -18,6 +19,7 @@ import com.web.manage.common.domain.PageingVO;
 import com.web.manage.common.domain.ReturnDataVO;
 import com.web.manage.common.domain.SessionVO;
 import com.web.manage.common.service.CommonService;
+import com.web.manage.common.service.TotalCodeListFilterParser;
 import com.web.manage.loan.domain.LoanMstVO;
 
 import jakarta.servlet.http.HttpSession;
@@ -40,9 +42,13 @@ public class CommonController {
 		List<HashMap<String, Object>> list = new ArrayList<HashMap<String,Object>>();
 		ReturnDataVO result = new ReturnDataVO();
 		try {
-			list = commonService.getTotalCodelist(hashmapParam);
+			Map<String, Object> codeListFilter = TotalCodeListFilterParser.parse(hashmapParam.get("code_grp_cd"));
+			list = commonService.getTotalCodelist(new HashMap<>(codeListFilter));
 			result.setResultCode("S000");
 			result.setData(list);
+		} catch (IllegalArgumentException e) {
+			result.setResultMsg("Invalid code-list filter");
+			result.setResultCode("S999");
 		} catch (Exception e) {
 			result.setResultMsg(null);
 			result.setResultCode("S999");
@@ -219,11 +225,12 @@ public class CommonController {
             
             if (pageing.getOrder() != null && !pageing.getOrder().isEmpty()) {
                 int ordCol = Integer.parseInt(String.valueOf(pageing.getOrder().get(0).get("column")));
-                hashmapParam.put("sidx", pageing.getColumns().get(ordCol).get("data"));
-                hashmapParam.put("sord", pageing.getOrder().get(0).get("dir"));                               
+                Object requestedColumn = pageing.getColumns().get(ordCol).get("data");
+                hashmapParam.put("sortColumn", getLinkChainSortColumn(requestedColumn));
+                hashmapParam.put("sortDirection", getLinkChainSortDirection(pageing.getOrder().get(0).get("dir")));
             } else {
-                hashmapParam.put("sidx", pageing.getColumns().get(0).get("data"));
-                hashmapParam.put("sord", "");                
+                hashmapParam.put("sortColumn", getLinkChainSortColumn(pageing.getColumns().get(0).get("data")));
+                hashmapParam.put("sortDirection", "ASC");
             } 
             hashmapParam.put("start", pageing.getStart());
             hashmapParam.put("end", pageing.getLength());
@@ -247,6 +254,25 @@ public class CommonController {
 
         return jString;  
     }  
+
+	static String getLinkChainSortColumn(Object requestedColumn) {
+		String column = String.valueOf(requestedColumn);
+		switch (column) {
+			case "chain_nm":
+			case "biz_no":
+			case "ceo_nm":
+			case "chain_tel_no":
+				return column;
+			default:
+				return "chain_nm";
+		}
+	}
+
+	static String getLinkChainSortDirection(Object requestedDirection) {
+		return "ASC".equalsIgnoreCase(String.valueOf(requestedDirection))
+				? "ASC"
+				: "DESC";
+	}
 
 	@RequestMapping(value="/getShiftChainList")
 	public @ResponseBody ReturnDataVO getShiftChainList(@RequestParam HashMap<String, String> hashmapParam, HttpSession session){

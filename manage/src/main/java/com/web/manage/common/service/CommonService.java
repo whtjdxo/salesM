@@ -21,7 +21,7 @@ public class CommonService {
         return commonMapper.getQueryTotalCnt();
     }
 
-    public List<HashMap<String, Object>> getTotalCodelist(HashMap<String, String> hashmapParam) {
+    public List<HashMap<String, Object>> getTotalCodelist(HashMap<String, Object> hashmapParam) {
         return commonMapper.getTotalCodelist(hashmapParam);
     }
     public List<HashMap<String, Object>> getUserAuthGroupList(HashMap<String, String> hashmapParam) {

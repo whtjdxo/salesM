@@ -404,14 +404,7 @@
             </choose>
         </if>               
          GROUP 	BY VD.CHAIN_NO, TC.CHAIN_NM, TC.BIZ_NO, VD.CONF_DT
-                <choose>
-                        <when test="orderBy != '' and orderBy != null">
-                                ORDER BY ${orderBy}
-                        </when>
-                        <otherwise>
-                                ORDER BY 1 DESC
-                        </otherwise>
-                </choose>
+                        ORDER BY 1 DESC
          
          LIMIT  ${start}, ${end}
 	</select> 

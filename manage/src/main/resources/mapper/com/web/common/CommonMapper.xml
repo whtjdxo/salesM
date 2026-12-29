@@ -14,7 +14,19 @@
              , chk_cd1      AS chk_cd1
              , chk_cd2      AS chk_cd2
           FROM TB_CODE
-         WHERE CODE_GRP_CD IN ${code_grp_cd}
+         WHERE CODE_GRP_CD IN
+         <foreach collection="codeGroups" item="codeGroup" open="(" separator="," close=")">
+             #{codeGroup}
+         </foreach>
+        <if test="chk_cd1 != null">
+           AND CHK_CD1 = #{chk_cd1}
+        </if>
+        <if test="chk_cd2 != null">
+           AND CHK_CD2 = #{chk_cd2}
+        </if>
+        <if test="codeLike != null">
+           AND CODE LIKE #{codeLike}
+        </if>
            AND USE_YN = 'Y'
            AND CODE !='CODE'
            AND NOT (CODE_GRP_CD = 'SYSTEM' AND CODE = 'client-secret')
@@ -165,15 +177,18 @@
         <if test="sch_help_chain_nm != null and sch_help_chain_nm != ''">
             AND TC.CHAIN_NM LIKE CONCAT('%', #{sch_help_chain_nm}, '%')
         </if>
+        ORDER BY
         <choose>
-            <when test="sidx != '' and sidx != null ">
-                ORDER BY ${sidx} ${sord}
-            </when>
-            <otherwise>
-                ORDER BY 1 DESC
-            </otherwise>
+            <when test="sortColumn == 'biz_no'">TC.BIZ_NO</when>
+            <when test="sortColumn == 'ceo_nm'">TU.USER_NM</when>
+            <when test="sortColumn == 'chain_tel_no'">TC.CHAIN_TEL_NO</when>
+            <otherwise>TC.CHAIN_NM</otherwise>
         </choose>
-        LIMIT ${start}, ${end}
+        <choose>
+            <when test="sortDirection == 'ASC'">ASC</when>
+            <otherwise>DESC</otherwise>
+        </choose>
+        LIMIT #{start}, #{end}
     </select>
 
     <select id="getShiftChainList" resultType="hashMap">

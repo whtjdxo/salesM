@@ -10,7 +10,7 @@ import com.web.manage.common.domain.JobSeqVO;
 @Mapper
 public interface CommonMapper {
     int getQueryTotalCnt();
-    List<HashMap<String, Object>> getTotalCodelist(HashMap<String, String> hashmapParam);
+    List<HashMap<String, Object>> getTotalCodelist(HashMap<String, Object> hashmapParam);
 
     List<HashMap<String, Object>> getUserAuthGroupList(HashMap<String, String> hashmapParam);
 
