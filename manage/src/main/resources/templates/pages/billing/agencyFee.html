@@ -60,7 +60,7 @@
             },
             columns: [
                 {
-                    data: null,
+                    data: 'agency_cd',
                     render: function (data, type, row, meta) {
                         return meta.row + meta.settings._iDisplayStart + 1;
                     }
@@ -91,7 +91,7 @@
                 { targets: 10, width: '130px', className: 'text-right px-1 dt-body-right' },
                 { targets: 11, width: '130px', className: 'text-right px-1 dt-body-right' }
             ],
-            order: [[0, 'asc']],
+            order: [[, 'asc']],
             paging: false,
             lengthChange: false,
             searching: false,
